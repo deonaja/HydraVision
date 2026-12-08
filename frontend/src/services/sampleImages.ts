@@ -67,3 +67,27 @@ export function createSyntheticSamplePhoto(variant: 'hydrated-1' | 'dry-1' | 'hy
 </svg>`
   return encodeSvg(svg)
 }
+
+/**
+ * Rasterizes an SVG data URI into a PNG data URL. The backend /classify endpoint only
+ * accepts PNG/JPEG uploads, so demo samples must be converted before they are sent.
+ */
+export function svgDataUrlToPng(svgDataUrl: string, width = 480, height = 360): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.onload = () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = width
+      canvas.height = height
+      const ctx = canvas.getContext('2d')
+      if (!ctx) {
+        reject(new Error('Canvas 2D context is not available.'))
+        return
+      }
+      ctx.drawImage(img, 0, 0, width, height)
+      resolve(canvas.toDataURL('image/png'))
+    }
+    img.onerror = () => reject(new Error('Failed to load the sample image.'))
+    img.src = svgDataUrl
+  })
+}

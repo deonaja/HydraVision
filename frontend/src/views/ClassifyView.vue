@@ -7,7 +7,7 @@ import {
   validateSkinImageFile,
 } from '@/services/mockStore'
 import { runClassification } from '@/services/dataStore'
-import { createSyntheticSamplePhoto } from '@/services/sampleImages'
+import { createSyntheticSamplePhoto, svgDataUrlToPng } from '@/services/sampleImages'
 import type { ClassificationRecord } from '@/types/hydravision'
 import AppShell from '@/components/AppShell.vue'
 import HvIcon from '@/components/HvIcon.vue'
@@ -21,6 +21,8 @@ const fileName = ref<string | null>(null)
 const previewDataUrl = ref<string | null>(null)
 const errorMessage = ref<string | null>(null)
 const simulateFailure = ref(false)
+// FR-15 error-path toggle is a QA aid only; show it with VITE_SHOW_TEST_TOGGLES=true
+const showTestToggles = import.meta.env.VITE_SHOW_TEST_TOGGLES === 'true'
 const loadingStep = ref('Memvalidasi dimensi dan pencahayaan foto...')
 const resultRecord = ref<ClassificationRecord | null>(null)
 
@@ -188,10 +190,16 @@ function clearPhoto() {
   closeCamera()
 }
 
-function loadDemoSample(variant: 'hydrated-1' | 'dry-1') {
+async function loadDemoSample(variant: 'hydrated-1' | 'dry-1') {
   errorMessage.value = null
-  fileName.value = variant === 'hydrated-1' ? 'sampel-kulit-terhidrasi.png' : 'sampel-kulit-kering.png'
-  previewDataUrl.value = createSyntheticSamplePhoto(variant)
+  try {
+    // The backend only accepts PNG/JPEG, so the synthetic SVG sample is rasterized first
+    const pngDataUrl = await svgDataUrlToPng(createSyntheticSamplePhoto(variant))
+    fileName.value = variant === 'hydrated-1' ? 'sampel-kulit-terhidrasi.png' : 'sampel-kulit-kering.png'
+    previewDataUrl.value = pngDataUrl
+  } catch {
+    errorMessage.value = 'Foto sampel gagal disiapkan. Silakan unggah foto kulit Anda sendiri.'
+  }
 }
 
 async function processClassification() {
@@ -242,7 +250,6 @@ function resetForNewCheck() {
             <strong>Terhidrasi</strong> atau <strong>Kering</strong>.
           </p>
         </div>
-        <span class="badge badge-demo">Mode Simulasi Frontend</span>
       </header>
 
       <!-- FR-15 / FR-09 Error alert -->
@@ -406,7 +413,7 @@ function resetForNewCheck() {
                   </button>
                 </div>
 
-                <label class="sim-error-toggle">
+                <label v-if="showTestToggles" class="sim-error-toggle">
                   <input v-model="simulateFailure" type="checkbox" />
                   <span>Simulasikan error klasifikasi (untuk uji FR-15)</span>
                 </label>
@@ -498,7 +505,7 @@ function resetForNewCheck() {
 
               <div class="confidence-block">
                 <div class="confidence-row">
-                  <span>Tingkat Keyakinan Model (Simulasi)</span>
+                  <span>Tingkat Keyakinan Model</span>
                   <strong class="tabular">{{ resultRecord.confidence }}%</strong>
                 </div>
                 <div

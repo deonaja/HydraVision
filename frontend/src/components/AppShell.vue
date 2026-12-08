@@ -125,7 +125,6 @@ function handleLogout() {
           </span>
           <span class="brand-name">HydraVision</span>
         </RouterLink>
-        <span class="badge badge-demo">Mode Simulasi</span>
       </header>
 
       <main class="shell-content">
