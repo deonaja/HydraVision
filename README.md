@@ -16,7 +16,7 @@ A web-based **skin hydration classification** application supporting file upload
 | **User dashboard with saved history** | **Admin: care recommendation content** |
 | ![User dashboard](docs/screenshots/dashboard.webp) | ![Admin recommendation management](docs/screenshots/admin-recommendations.webp) |
 
-> Captured from an earlier local Docker run with the seeded demo accounts (fictional names). The skin images shown are built-in **synthetic sample textures**, so the predicted labels only demonstrate the end-to-end flow (Vue → Laravel → ML Service); they are not a measure of model accuracy.
+> Captured from a local run of the current version with the seeded demo accounts (fictional names). The skin images are the two **digital microscope sample photos** bundled with the app, classified by the DenseNet-121 model. The confidence scores apply to these two photos only and are not a measure of model accuracy.
 
 ---
 
