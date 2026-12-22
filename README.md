@@ -1,172 +1,228 @@
 # HydraVision
 
-HydraVision adalah aplikasi web untuk mengklasifikasikan kondisi hidrasi kulit dari foto mikroskop digital. Pengguna mengunggah atau mengambil foto permukaan kulit, kemudian model AI menentukan apakah kulit tersebut **Terhidrasi** atau **Kering**.
+A web-based **skin hydration classification** application supporting file uploads, live built-in webcams, external **USB digital microscopes / dermatoscopy cameras**, and guest skin checks without login. It is backed by a Laravel 13 REST API and a containerized PyTorch **DenseNet-121** inference microservice that classifies skin surface photos as **Terhidrasi** or **Kering**, complete with AI confidence scores and general care recommendations.
 
-Setiap hasil dilengkapi tingkat keyakinan AI dan saran perawatan umum.
+> HydraVision is a supportive tool, **not** a medical diagnostic device. If you have serious or persistent skin concerns, please consult a dermatologist.
 
-> HydraVision adalah alat bantu, bukan alat diagnosis medis. Jika keluhan kulit serius atau tidak kunjung membaik, konsultasikan dengan dokter kulit.
+---
 
-## Fitur
+## Screenshots
 
-| Fitur | Tamu | User | Admin |
-|---|:---:|:---:|:---:|
-| Memeriksa kulit dari file, kamera, atau foto sampel | ✓ | ✓ | ✓ |
-| Melihat hasil, tingkat keyakinan, dan saran perawatan | ✓ | ✓ | ✓ |
-| Menyimpan hasil ke riwayat secara otomatis | – | ✓ | ✓ |
-| Melihat dashboard, menyaring, dan menghapus riwayat | – | ✓ | ✓ |
-| Mengubah nama dan password | – | ✓ | ✓ |
-| Mengelola akun user | – | – | ✓ |
-| Mengelola rekomendasi perawatan | – | – | ✓ |
+![HydraVision landing page](docs/screenshots/landing.webp)
 
-**Perlindungan data**
+| Upload or capture a skin photo | Classification result with care tips |
+| :---: | :---: |
+| ![Classify page](docs/screenshots/classify.webp) | ![Classification result](docs/screenshots/result.webp) |
+| **User dashboard with saved history** | **Admin: care recommendation content** |
+| ![User dashboard](docs/screenshots/dashboard.webp) | ![Admin recommendation management](docs/screenshots/admin-recommendations.webp) |
 
-- Foto tamu dan foto sampel tidak disimpan.
-- Metadata foto, termasuk lokasi GPS, dihapus sebelum foto disimpan.
-- Foto riwayat disimpan di folder privat dan dibuka melalui tautan sementara yang berlaku selama 2 jam.
+> Captured from an earlier local Docker run with the seeded demo accounts (fictional names). The skin images shown are built-in **synthetic sample textures**, so the predicted labels only demonstrate the end-to-end flow (Vue → Laravel → ML Service); they are not a measure of model accuracy.
 
-## Teknologi
+---
 
-| Bagian | Teknologi |
-|---|---|
-| Frontend | Vue 3, TypeScript, Vite |
-| Backend | Laravel 13, PHP 8.4, Laravel Sanctum |
-| Layanan AI | Python 3.11, FastAPI, PyTorch, timm |
-| Model | DenseNet-121, masukan 224 × 224 piksel |
-| Basis data | MySQL 8.0 |
-| Email | Mailpit untuk pengembangan, atau server SMTP |
+## Features & Data Protection
 
-## Instalasi
+| Feature | Guest | User | Admin |
+| :--- | :---: | :---: | :---: |
+| Check skin from file upload, camera, or sample photo | ✓ | ✓ | ✓ |
+| View result, confidence score, and care recommendations | ✓ | ✓ | ✓ |
+| Automatically save results to history | – | ✓ | ✓ |
+| View dashboard, filter, and delete history | – | ✓ | ✓ |
+| Update name and password | – | ✓ | ✓ |
+| Manage user accounts | – | – | ✓ |
+| Manage care recommendations | – | – | ✓ |
 
-### Kebutuhan
+**Privacy & Data Protection**
 
-- [Docker](https://www.docker.com/) beserta Docker Compose
+- Guest checks and sample photo checks are never saved to the database or disk.
+- Image metadata (including GPS location EXIF tags) is stripped before saving uploaded scans.
+- History scan images are stored in private storage and accessed through temporary signed URLs valid for 2 hours.
+
+---
+
+## Architecture Overview
+
+```mermaid
+flowchart LR
+  Cam["Webcam / USB Digital Microscope\n(MediaDevices API)"]
+  FE["Frontend SPA\nVue 3.5 + TypeScript + Vite\n(:5173)"]
+  BE["Backend REST API\nLaravel 13 + Sanctum Auth\n(:8000)"]
+  DB[("MySQL 8.0\nScan History & Users\n(:3308)")]
+  ML["ML Inference Service\nFastAPI + PyTorch DenseNet-121\n(:5000)"]
+  MAIL["Mailpit / SMTP\nPassword Reset Email\n(:8025)"]
+
+  Cam --> FE
+  FE -- "/api/* (Vite Proxy / Bearer Token)" --> BE
+  BE --> DB
+  BE -- "POST /predict (Internal Docker Net)" --> ML
+  BE --> MAIL
+```
+
+---
+
+## Team Ownership & Role Boundaries
+
+HydraVision was built collaboratively by a 3-person engineering team:
+
+| Role | Contributor | Verified Scope |
+| :--- | :--- | :--- |
+| **Frontend Developer & Docker Dev Integration** | **Made Naradeon (`deonaja`)** | Complete **Vue 3 + TypeScript** frontend (`FR-01` to `FR-26`), live webcam & external USB dermatoscopy capture flow, Laravel Sanctum Bearer auth & Vite `/api` proxy fixes, 404/error UX, and the shared **Docker Compose** development stack. |
+| **Backend Developer** | **Arya Wijaya (`jayll0`)** | Laravel 13 REST API, MySQL migrations/seeders, Sanctum authentication, scan history & admin recommendation endpoints (`PR #1`). |
+| **ML Engineer** | **Daffa Fairuz (`daffafairuzd`)** | Containerized FastAPI + PyTorch inference microservice (`Terhidrasi` vs. `Kering`), Laravel `/classify` integration (`PR #2`), **DenseNet-121** model upgrade, guest skin check flow, and privacy hardening (EXIF stripping & private signed scan storage). |
+
+---
+
+## Tech Stack & Engineering Choices
+
+- **Frontend (`frontend/`):** Vue 3.5, TypeScript 5.7 (`vue-tsc`), Vite 6, Vue Router 4, Axios — strict compile-time typing for API contracts and clean Vite `/api` proxy routing to eliminate local CORS friction.
+- **Backend (`backend/`):** Laravel 13 (PHP 8.4), Laravel Sanctum Bearer token auth — REST endpoints for auth, password reset, guest/authenticated classification, private signed scan serving, scan history, and admin recommendation management.
+- **ML Microservice (`ml-service/`):** Python 3.11, FastAPI, PyTorch, `timm` (`DenseNet-121`, 224 × 224 input), Pillow — isolated HTTP inference container (`POST /predict`, `GET /health`) keeping heavy ML dependencies decoupled from PHP.
+- **Database & Email:** MySQL 8.0 for persistence; Mailpit (development) or external SMTP for password-reset emails.
+- **Infrastructure (`docker-compose.yml`):** 6-container local stack (`frontend`, `backend`, `ml-service`, `db`, `mailpit`, `phpmyadmin`) with MySQL healthcheck gating so services boot cleanly in dependency order.
+
+---
+
+## Quickstart (Docker Compose — Recommended)
+
+### Prerequisites
+
+- [Docker](https://www.docker.com/) with Docker Compose v2
 - [Git](https://git-scm.com/)
-- Koneksi internet untuk pemasangan pertama
+- Internet connection for the initial build (no local PHP, Node.js, Python, MySQL, or GPU required)
 
-PHP, Node.js, Python, dan MySQL tidak perlu dipasang secara terpisah. GPU juga tidak diperlukan.
+### Run Full Stack
 
-### Langkah pemasangan
-
-1. Pastikan Docker sudah berjalan.
-
-2. Ambil kode program dan masuk ke foldernya:
+1. Clone the repository and enter the folder:
 
    ```bash
-   git clone https://github.com/daffafairuzd/HydraVision.git
+   git clone https://github.com/deonaja/HydraVision.git
    cd HydraVision
    ```
 
-3. Jalankan seluruh layanan:
+2. Build and start all services:
 
    ```bash
    docker compose up -d --build
    ```
 
-   Pemasangan pertama membutuhkan waktu lebih lama karena seluruh komponen diunduh. File `.env`, tabel basis data, akun awal, dan rekomendasi awal dibuat secara otomatis.
+   On the first start, `.env`, database tables, initial accounts, and default care recommendations are created automatically.
 
-4. Periksa status layanan:
+3. Check container status:
 
    ```bash
    docker compose ps
    ```
 
-5. Setelah seluruh layanan berjalan, buka <http://localhost:5173>.
+4. Once healthy, access the services locally:
 
-### Akun awal
+| URL | Purpose |
+| :--- | :--- |
+| <http://localhost:5173> | HydraVision web application |
+| <http://localhost:8000/api> | Backend REST API |
+| <http://localhost:5000/health> | ML service health check |
+| <http://localhost:8025> | Mailpit (development email inbox) |
+| <http://localhost:8080> | phpMyAdmin (database manager) |
 
-Satu akun admin dan satu akun user dibuat saat pemasangan pertama. Data masuknya tercantum di [`backend/database/seeders/DatabaseSeeder.php`](backend/database/seeders/DatabaseSeeder.php). Segera ganti password kedua akun tersebut.
+Initial admin and user accounts are seeded on first start; their credentials are defined in [`backend/database/seeders/DatabaseSeeder.php`](backend/database/seeders/DatabaseSeeder.php). Change both passwords immediately in non-local environments.
 
-### Alamat layanan
+> **First build on a slow connection:** the ML image downloads CPU-only PyTorch (~185 MB). If the download is interrupted, run the same command again; finished downloads are reused from the BuildKit pip cache.
 
-| Alamat | Fungsi |
-|---|---|
-| <http://localhost:5173> | Aplikasi web HydraVision |
-| <http://localhost:8000> | Backend (API) |
-| <http://localhost:5000/health> | Status layanan AI |
-| <http://localhost:8025> | Mailpit, kotak email untuk pengembangan |
-| <http://localhost:8080> | phpMyAdmin, pengelola basis data |
+> **Note on Camera Permissions:** Live webcam and USB digital microscope capture via `navigator.mediaDevices.getUserMedia()` requires a secure context (`http://localhost:5173` or HTTPS in production).
 
-## Cara Menggunakan
+### Common Docker Commands
 
-1. Buka HydraVision, kemudian tekan **Mulai Cek Kulit**.
-2. Pilih foto, ambil foto dari mikroskop digital, atau gunakan foto sampel.
-3. Tekan **Mulai Analisis**, kemudian baca hasil dan saran perawatannya.
-4. Login jika hasil ingin disimpan ke riwayat.
+| Command | Purpose |
+| :--- | :--- |
+| `docker compose up -d` | Start HydraVision |
+| `docker compose down` | Stop HydraVision without removing data |
+| `docker compose logs -f backend` | Follow backend logs |
+| `docker compose restart ml-service` | Reload the ML service (e.g., after replacing model weights) |
 
-Foto harus berformat JPG, JPEG, atau PNG dengan ukuran maksimal 5 MB. Gunakan mikroskop digital untuk mendapatkan hasil yang akurat.
+> **Warning:** `docker compose down -v` deletes the entire database volume, including user accounts and scan history.
 
-## Perintah yang Sering Digunakan
+### Optional SMTP Configuration
 
-| Perintah | Fungsi |
-|---|---|
-| `docker compose up -d` | Menjalankan HydraVision |
-| `docker compose down` | Menghentikan HydraVision tanpa menghapus data |
-| `docker compose logs -f backend` | Melihat catatan backend |
-| `docker compose restart ml-service` | Memuat ulang layanan AI, misalnya setelah model diganti |
-
-> **Peringatan:** `docker compose down -v` menghapus seluruh basis data, termasuk akun dan riwayat pengguna.
-
-## Pengaturan Email
-
-Email digunakan untuk mengirim tautan reset password. Secara bawaan, email ditampung oleh Mailpit dan tidak dikirim ke alamat sebenarnya.
-
-Untuk mengirim email sungguhan, buat file `.env` di samping `docker-compose.yml`:
+Password-reset emails are captured by Mailpit by default. To send real emails, create a `.env` file next to `docker-compose.yml`:
 
 ```env
-MAIL_HOST=alamat-server-email
+MAIL_HOST=your-smtp-host
 MAIL_PORT=587
-MAIL_USERNAME=nama-pengguna
-MAIL_PASSWORD=password-email
-MAIL_FROM_ADDRESS=noreply@domain-anda
-FRONTEND_URL=https://domain-anda
+MAIL_USERNAME=your-username
+MAIL_PASSWORD=your-password
+MAIL_FROM_ADDRESS=noreply@your-domain
+FRONTEND_URL=https://your-domain
 ```
 
-Setelah itu, jalankan kembali `docker compose up -d`. Jangan mengunggah file `.env` ke GitHub.
-
-## Struktur Folder
-
-```text
-HydraVision/
-├── frontend/            Halaman web (Vue 3)
-├── backend/             API, akun, riwayat, dan rekomendasi (Laravel)
-├── ml-service/          Layanan AI (FastAPI)
-│   ├── app.py           Memuat model dan melakukan klasifikasi
-│   └── models/          File bobot model (.pth)
-└── docker-compose.yml   Susunan seluruh layanan
-```
-
-## Model AI
-
-Model yang digunakan adalah DenseNet-121 dengan bobot di `ml-service/models/hydravision_densenet121.pth`. Layanan AI tidak akan berjalan jika file ini tidak ditemukan.
-
-Akurasi pada pengujian internal adalah 94,25% (82 dari 87 foto). Foto uji diambil beberapa detik dari foto latih, sehingga akurasi pada orang baru kemungkinan lebih rendah.
-
-**Batasan**
-
-- Hasil hanya terdiri atas dua kelas, yaitu Terhidrasi dan Kering.
-- Foto yang bukan kulit tetap menghasilkan salah satu dari dua kelas tersebut.
-- Tingkat keyakinan yang tinggi tidak menjamin hasil benar.
-
-## Solusi Masalah
-
-| Masalah | Solusi |
-|---|---|
-| Unduhan berhenti dengan pesan `EOF` | Koneksi terputus. Jalankan kembali `docker compose up -d --build`. |
-| Layanan analisis sedang tidak tersedia | Periksa `docker compose logs ml-service` dan pastikan file model tersedia. |
-| Email reset password tidak diterima | Buka Mailpit di <http://localhost:8025>. |
-| Kamera tidak dapat dibuka | Izinkan akses kamera di browser. Selain di `localhost`, kamera hanya berfungsi melalui HTTPS. |
-| Port sudah digunakan | Hentikan aplikasi lain yang memakai port tersebut, atau ubah port di `docker-compose.yml`. |
-
-## Sebelum Digunakan Secara Publik
-
-Susunan Docker bawaan ditujukan untuk pengembangan dan demonstrasi. Sebelum dibuka untuk umum:
-
-- gunakan HTTPS;
-- ganti seluruh password bawaan, termasuk password basis data;
-- ubah `APP_DEBUG` menjadi `false` dan `APP_ENV` menjadi `production`;
-- tutup akses phpMyAdmin, Mailpit, basis data, dan layanan AI dari luar;
-- gunakan server web produksi.
+Then run `docker compose up -d`. Never commit `.env` to GitHub.
 
 ---
 
-Dikembangkan di Telkom University bersama Human Centric Engineering (HUMIC) Research Center.
+## Project Structure
+
+```text
+HydraVision/
+├── docs/screenshots/    Application screenshots for documentation
+├── frontend/            Web application (Vue 3 + TypeScript + Vite)
+├── backend/             REST API, auth, history, private storage & recommendations (Laravel)
+├── ml-service/          AI inference microservice (FastAPI + PyTorch)
+│   ├── app.py           Loads the model and serves /health and /predict
+│   └── models/          Model weight files (.pth)
+└── docker-compose.yml   Multi-container local development stack
+```
+
+---
+
+## ML Model & Limitations
+
+The service loads **DenseNet-121** weights from `ml-service/models/hydravision_densenet121.pth` (using `weights_only=True`). The ML service intentionally fails to start if the weight file is missing.
+
+Internal test accuracy is **94.25%** (82 out of 87 photos). Because the test images were captured within seconds of the training photos, real-world accuracy on new individuals may be lower.
+
+**Limitations**
+
+- Only two classes are supported: **Terhidrasi** and **Kering**.
+- Non-skin images will still be forced into one of those two classes.
+- A high confidence score does not guarantee a correct prediction.
+
+---
+
+## Key REST API Endpoints
+
+| Group | Endpoints | Auth |
+| :--- | :--- | :--- |
+| **Auth** | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `PUT /api/auth/profile` | Public / Sanctum Bearer |
+| **Password Reset** | `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` | Public (throttled) |
+| **Guest Classification** | `POST /api/classify/guest` | Public (throttled, not saved) |
+| **Classification & History** | `POST /api/classify`, `GET /api/history`, `GET /api/history/{id}`, `DELETE /api/history/{id}` | Sanctum Bearer |
+| **Scan Images** | `GET /api/scans/{id}` | Temporary signed URL (2h) |
+| **Recommendations & Admin** | `GET/POST/PUT/DELETE /api/recommendations`, `GET /api/admin/dashboard`, `GET /api/admin/users`, `PUT /api/admin/users/{id}/status`, `DELETE /api/admin/users/{id}` | Sanctum Bearer / Admin |
+
+Uploaded images must be JPG, JPEG, or PNG with a maximum size of 5 MB.
+
+---
+
+## Troubleshooting
+
+| Issue | Solution |
+| :--- | :--- |
+| Download stops with `EOF` | Connection dropped. Re-run `docker compose up -d --build`. |
+| Analysis service unavailable | Check `docker compose logs ml-service` and verify the `.pth` weight file exists. |
+| Password-reset email not received | Open Mailpit at <http://localhost:8025>. |
+| Camera fails to open | Allow camera permissions in the browser. Outside `localhost`, HTTPS is required. |
+| Port already in use | Stop the conflicting app or change the mapped port in `docker-compose.yml`. |
+
+---
+
+## Before Public Deployment
+
+The default Docker Compose stack is intended for local development and demonstration. Before exposing it publicly:
+
+- Serve over HTTPS.
+- Change all default passwords, including database credentials.
+- Set `APP_DEBUG=false` and `APP_ENV=production`.
+- Restrict external access to phpMyAdmin, Mailpit, MySQL, and the ML service.
+- Use a production web server configuration.
+
+---
+
+Developed at Telkom University in collaboration with the Human Centric Engineering (HUMIC) Research Center.
