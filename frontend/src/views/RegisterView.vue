@@ -16,7 +16,7 @@ const errorMessage = ref<string | null>(null)
 async function submitRegister() {
   errorMessage.value = null
   if (password.value !== confirmPassword.value) {
-    errorMessage.value = 'Konfirmasi password belum sama dengan password yang dimasukkan.'
+    errorMessage.value = 'Konfirmasi password tidak sama.'
     return
   }
   const result = await registerUser({
@@ -57,8 +57,7 @@ async function submitRegister() {
       <section class="register-panel ceramic-panel">
         <h1>Buat Akun HydraVision</h1>
         <p class="auth-sub">
-          Daftar menggunakan nama, email, dan password untuk mulai mengecek kondisi kulit dan
-          menyimpan riwayat pribadi Anda.
+          Daftarkan akun untuk memeriksa kondisi kulit dan menyimpan riwayat pengecekan.
         </p>
 
         <div v-if="errorMessage" class="notice notice-error" role="alert">
@@ -114,7 +113,7 @@ async function submitRegister() {
                 <HvIcon :name="showPassword ? 'eye-off' : 'eye'" :size="18" />
               </button>
             </div>
-            <span class="field-hint">Gunakan minimal 8 karakter agar akun aman.</span>
+            <span class="field-hint">Minimal 8 karakter.</span>
           </div>
 
           <div class="field">
@@ -136,7 +135,7 @@ async function submitRegister() {
         </form>
 
         <p class="auth-switch">
-          Sudah punya akun?
+          Sudah memiliki akun?
           <RouterLink to="/login">Masuk di sini</RouterLink>
         </p>
       </section>
@@ -263,6 +262,7 @@ async function submitRegister() {
 }
 
 .auth-switch a {
+  white-space: nowrap;
   font-weight: 600;
 }
 

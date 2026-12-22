@@ -1,6 +1,6 @@
 import { reactive, ref } from 'vue'
 import api from './api'
-import { pushToast, analyzeImageHeuristic } from './mockStore'
+import { pushToast } from './mockStore'
 import { currentUser } from './authStore'
 import type {
   AccountStatus,
@@ -83,7 +83,7 @@ export async function loadRecommendations(): Promise<CareRecommendation[]> {
     const res = await api.get('/recommendations')
     storeState.recommendations = (res.data.data ?? res.data).map(mapRecommendation)
   } catch {
-    pushToast('Gagal memuat rekomendasi dari server.', 'error')
+    pushToast('Rekomendasi gagal dimuat.', 'error')
   }
   return storeState.recommendations
 }
@@ -105,7 +105,7 @@ export async function createRecommendation(payload: { skinLabel: SkinLabel; titl
     })
     const item = mapRecommendation(res.data.data ?? res.data)
     storeState.recommendations.push(item)
-    pushToast(`Rekomendasi baru untuk kulit ${payload.skinLabel} ditambahkan.`, 'success')
+    pushToast(`Rekomendasi untuk kulit ${payload.skinLabel} berhasil ditambahkan.`, 'success')
     return { ok: true as const, item }
   } catch (err: any) {
     return { ok: false as const, error: errMsg(err, 'Gagal menambahkan rekomendasi.') }
@@ -128,7 +128,7 @@ export async function updateRecommendation(
     const item = mapRecommendation(res.data.data ?? res.data)
     const idx = storeState.recommendations.findIndex((r) => r.id === id)
     if (idx !== -1) storeState.recommendations[idx] = item
-    pushToast('Konten rekomendasi perawatan diperbarui.', 'success')
+    pushToast('Rekomendasi berhasil diperbarui.', 'success')
     return { ok: true as const, item }
   } catch (err: any) {
     return { ok: false as const, error: errMsg(err, 'Gagal memperbarui rekomendasi.') }
@@ -139,7 +139,7 @@ export async function deleteRecommendation(id: string) {
   try {
     await api.delete(`/recommendations/${id}`)
     storeState.recommendations = storeState.recommendations.filter((r) => r.id !== id)
-    pushToast('Item rekomendasi perawatan dihapus.', 'info')
+    pushToast('Rekomendasi berhasil dihapus.', 'info')
     return true
   } catch (err: any) {
     pushToast(errMsg(err, 'Gagal menghapus rekomendasi.'), 'error')
@@ -154,7 +154,7 @@ export async function loadMyHistory(): Promise<ClassificationRecord[]> {
     const res = await api.get('/history')
     myHistory.value = (res.data.data ?? res.data).map(mapRecord)
   } catch {
-    pushToast('Gagal memuat riwayat dari server.', 'error')
+    pushToast('Riwayat gagal dimuat.', 'error')
   } finally {
     historyLoading.value = false
   }
@@ -173,31 +173,11 @@ export async function getHistoryRecord(id: string): Promise<ClassificationRecord
   }
 }
 
-export async function saveHistoryRecord(payload: {
-  fileName: string
-  imageDataUrl: string
-  label: SkinLabel
-  confidence: number
-  isSimulated: boolean
-}) {
-  const res = await api.post('/history', {
-    file_name: payload.fileName,
-    image_data_url: payload.imageDataUrl,
-    label: payload.label,
-    confidence: payload.confidence,
-    is_simulated: payload.isSimulated,
-  })
-  const record = mapRecord(res.data.data ?? res.data)
-  myHistory.value = [record, ...myHistory.value]
-  pushToast(`Hasil klasifikasi (${payload.label} · ${payload.confidence}%) tersimpan otomatis ke riwayat.`, 'success')
-  return record
-}
-
 export async function deleteHistoryRecord(id: string): Promise<boolean> {
   try {
     await api.delete(`/history/${id}`)
     myHistory.value = myHistory.value.filter((h) => h.id !== id)
-    pushToast('Data riwayat klasifikasi telah dihapus.', 'info')
+    pushToast('Riwayat berhasil dihapus.', 'info')
     return true
   } catch (err: any) {
     pushToast(errMsg(err, 'Gagal menghapus riwayat.'), 'error')
@@ -206,22 +186,26 @@ export async function deleteHistoryRecord(id: string): Promise<boolean> {
 }
 
 /* ================= CLASSIFICATION ================= */
-// Mengirim foto ke backend Laravel, yang akan memproses inferensi via microservice MobileNetV4
+// Mengirim foto ke backend Laravel, yang akan memproses inferensi via layanan AI (DenseNet-121)
 export async function runClassification(params: {
   fileName: string
   imageDataUrl: string
-  simulateError?: boolean
+  isSample?: boolean
 }): Promise<{ ok: true; record: ClassificationRecord } | { ok: false; error: string }> {
-  if (!currentUser.value) {
-    return { ok: false, error: 'Anda harus login untuk menjalankan klasifikasi.' }
-  }
-
-  if (params.simulateError) {
-    await new Promise((resolve) => window.setTimeout(resolve, 800))
-    return {
-      ok: false,
-      error:
-        'Proses klasifikasi gagal karena simulasi error diaktifkan. Periksa foto Anda lalu coba proses ulang.',
+  // Tamu dan foto sampel: hasil hanya ditampilkan, tidak disimpan ke riwayat
+  if (!currentUser.value || params.isSample) {
+    try {
+      const res = await api.post('/classify/guest', {
+        file_name: params.fileName,
+        image_data_url: params.imageDataUrl,
+      })
+      const record = mapRecord({ ...res.data.data, id: '', user_id: '' })
+      return { ok: true, record: { ...record, imageDataUrl: params.imageDataUrl } }
+    } catch (err: any) {
+      if (err?.response?.status === 429) {
+        return { ok: false, error: 'Terlalu banyak percobaan. Mohon tunggu sebentar, kemudian coba kembali.' }
+      }
+      return { ok: false, error: errMsg(err, 'Foto gagal dianalisis. Silakan coba kembali.') }
     }
   }
 
@@ -232,10 +216,10 @@ export async function runClassification(params: {
     })
     const record = mapRecord(res.data.data ?? res.data)
     myHistory.value = [record, ...myHistory.value]
-    pushToast(`Klasifikasi MobileNetV4 selesai (${record.label} · ${record.confidence}%). Tersimpan ke riwayat.`, 'success')
+    pushToast(`Analisis selesai: ${record.label} (${record.confidence}%). Hasil telah tersimpan di riwayat.`, 'success')
     return { ok: true, record }
   } catch (err: any) {
-    return { ok: false, error: errMsg(err, 'Gagal melakukan klasifikasi gambar dengan model MobileNetV4.') }
+    return { ok: false, error: errMsg(err, 'Foto gagal dianalisis. Silakan coba kembali.') }
   }
 }
 
@@ -245,7 +229,7 @@ export async function loadAdminUsers(): Promise<ManagedUser[]> {
     const res = await api.get('/admin/users')
     storeState.users = (res.data.data ?? res.data).map(mapManagedUser)
   } catch {
-    pushToast('Gagal memuat daftar pengguna.', 'error')
+    pushToast('Daftar user gagal dimuat.', 'error')
   }
   return storeState.users
 }
@@ -257,7 +241,7 @@ export async function loadAdminDashboard() {
     storeState.totalScans = Number(data?.stats?.total_scans ?? 0)
     return data
   } catch {
-    pushToast('Gagal memuat ringkasan admin.', 'error')
+    pushToast('Dashboard admin gagal dimuat.', 'error')
     return null
   }
 }
@@ -279,7 +263,7 @@ export async function deleteUserAccount(userId: string) {
   try {
     await api.delete(`/admin/users/${userId}`)
     storeState.users = storeState.users.filter((u) => u.id !== userId)
-    pushToast('Akun dan riwayatnya telah dihapus.', 'info')
+    pushToast('Akun beserta riwayatnya berhasil dihapus.', 'info')
     return true
   } catch (err: any) {
     pushToast(errMsg(err, 'Gagal menghapus akun.'), 'error')

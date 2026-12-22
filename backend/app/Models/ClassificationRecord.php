@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\URL;
 
 class ClassificationRecord extends Model
 {
@@ -25,6 +26,9 @@ class ClassificationRecord extends Model
 
     protected $appends = ['image_url'];
 
+    // Lokasi file di server tidak perlu diketahui browser
+    protected $hidden = ['image_path'];
+
     public function getImageUrlAttribute(): ?string
     {
         if (! $this->image_path) {
@@ -34,7 +38,8 @@ class ClassificationRecord extends Model
             return $this->image_path;
         }
 
-        return '/storage/' . ltrim($this->image_path, '/');
+        // Tautan sementara: foto tidak bisa dibuka lagi setelah 2 jam
+        return URL::temporarySignedRoute('scans.image', now()->addHours(2), ['id' => $this->id], absolute: false);
     }
 
     public function user(): BelongsTo

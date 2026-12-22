@@ -70,7 +70,7 @@ defineProps<{
       <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" />
       <circle cx="12" cy="12" r="3" />
     </template>
-    <template v-else-if="name === 'ban'">
+        <template v-else-if="name === 'ban'">
       <circle cx="12" cy="12" r="9.25" />
       <path d="m5.5 5.5 13 13" />
     </template>

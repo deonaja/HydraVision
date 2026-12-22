@@ -11,23 +11,32 @@ import { createSyntheticSamplePhoto } from './sampleImages'
 
 const STORAGE_KEY = 'hydravision_demo_state_v1'
 export const NON_MEDICAL_DISCLAIMER =
-  'Hasil klasifikasi HydraVision merupakan analisis bantuan AI dan bukan diagnosis medis. Untuk keluhan kulit serius atau berkelanjutan, konsultasikan dengan dokter atau dermatolog.'
+  'Hasil ini diklasifikasikan oleh AI dan bukan diagnosis medis. Jika keluhan kulit Anda serius atau tidak kunjung membaik, konsultasikan dengan dokter kulit.'
 
 export const PHOTO_GUIDELINES = [
   {
+    id: 'microscope',
+    icon: 'camera',
+    title: 'Mikroskop digital',
+    detail: 'Gunakan mikroskop digital untuk mendapatkan hasil yang akurat.',
+  },
+  {
     id: 'light',
+    icon: 'sun',
     title: 'Pencahayaan cukup',
-    detail: 'Gunakan cahaya alami dekat jendela atau lampu ruangan merata agar warna kulit tidak tertutup bayangan.',
+    detail: 'Nyalakan lampu mikroskop dan atur kecerahannya hingga merata, tidak terlalu gelap atau silau.',
   },
   {
     id: 'clear',
+    icon: 'focus',
     title: 'Area kulit terlihat jelas',
-    detail: 'Fokuskan kamera pada area pipi, dahi, atau punggung tangan dengan jarak dekat dan tidak buram.',
+    detail: 'Dekatkan mikroskop ke kulit, kemudian atur fokus hingga tekstur kulit terlihat tajam.',
   },
   {
     id: 'nofilter',
+    icon: 'ban',
     title: 'Tanpa filter',
-    detail: 'Matikan beauty filter, efek halus, atau preset warna kamera supaya tekstur permukaan kulit terbaca jujur.',
+    detail: 'Hindari penggunaan filter atau pengubahan warna foto agar tekstur kulit terlihat sesuai aslinya.',
   },
 ] as const
 
@@ -244,9 +253,12 @@ let toastSeq = 1
 export const stagedLandingUpload = reactive<{
   fileName: string | null
   dataUrl: string | null
+  /** true jika foto harus langsung dianalisis setelah tamu login */
+  autoRun: boolean
 }>({
   fileName: null,
   dataUrl: null,
+  autoRun: false,
 })
 
 function saveState() {
@@ -433,104 +445,17 @@ export function validateSkinImageFile(file: File): { ok: true } | { ok: false; e
   if (!extOk || !mimeOk) {
     return {
       ok: false,
-      error: `Format "${file.name}" tidak didukung. Unggah file foto berformat JPG, JPEG, atau PNG.`,
+      error: `File "${file.name}" tidak didukung. Gunakan foto berformat JPG, JPEG, atau PNG.`,
     }
   }
   if (file.size > MAX_BYTES) {
     const mb = (file.size / (1024 * 1024)).toFixed(1)
     return {
       ok: false,
-      error: `Ukuran file ${mb} MB melebihi batas maksimal 5 MB. Kompres atau pilih foto lain.`,
+      error: `Ukuran foto ${mb} MB melebihi batas maksimal 5 MB. Silakan kompres atau pilih foto lain.`,
     }
   }
   return { ok: true }
-}
-
-/* FR-13 to FR-20: Klasifikasi + Simpan Otomatis */
-export async function runMockClassification(params: {
-  fileName: string
-  imageDataUrl: string
-  simulateError?: boolean
-}): Promise<{ ok: true; record: ClassificationRecord } | { ok: false; error: string }> {
-  const user = currentUser.value
-  if (!user) {
-    return { ok: false, error: 'Anda harus login untuk menjalankan klasifikasi.' }
-  }
-
-  // Deterministic lightweight pixel-luminance analysis so uploaded photos yield consistent readings
-  const analysis = await analyzeImageHeuristic(params.imageDataUrl)
-
-  await new Promise((resolve) => window.setTimeout(resolve, 1450))
-
-  if (params.simulateError) {
-    return {
-      ok: false,
-      error:
-        'Proses klasifikasi gagal karena layanan analisis tidak merespons (simulasi error). Periksa foto Anda lalu coba unggah atau proses ulang.',
-    }
-  }
-
-  const label: SkinLabel = analysis.label
-  const confidence = analysis.confidence
-  const recs = getRecommendationsFor(label).map((r) => ({ title: r.title, body: r.body }))
-
-  const record: ClassificationRecord = {
-    id: `his-${Date.now()}`,
-    userId: user.id,
-    createdAt: new Date().toISOString(),
-    fileName: params.fileName,
-    imageDataUrl: params.imageDataUrl,
-    label,
-    confidence,
-    recommendationsSnapshot: recs,
-    isSimulated: true,
-  }
-
-  persisted.history.unshift(record)
-  saveState()
-  pushToast(`Hasil klasifikasi (${label} · ${confidence}%) tersimpan otomatis ke riwayat.`, 'success')
-  return { ok: true, record }
-}
-
-export function analyzeImageHeuristic(dataUrl: string): Promise<{ label: SkinLabel; confidence: number }> {
-  return new Promise((resolve) => {
-    const img = new Image()
-    img.onload = () => {
-      try {
-        const canvas = document.createElement('canvas')
-        canvas.width = 32
-        canvas.height = 32
-        const ctx = canvas.getContext('2d')
-        if (!ctx) {
-          resolve({ label: 'Terhidrasi', confidence: 89 })
-          return
-        }
-        ctx.drawImage(img, 0, 0, 32, 32)
-        const { data } = ctx.getImageData(0, 0, 32, 32)
-        let lumSum = 0
-        let varianceSum = 0
-        const lums: number[] = []
-        for (let i = 0; i < data.length; i += 4) {
-          const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]
-          lums.push(lum)
-          lumSum += lum
-        }
-        const mean = lumSum / lums.length
-        for (const l of lums) varianceSum += (l - mean) * (l - mean)
-        const std = Math.sqrt(varianceSum / lums.length)
-        const isHydrated = mean >= 132 || std < 24
-        const rawConf = Math.round(78 + ((Math.round(mean + std) % 18)))
-        resolve({
-          label: isHydrated ? 'Terhidrasi' : 'Kering',
-          confidence: Math.min(96, Math.max(76, rawConf)),
-        })
-      } catch {
-        resolve({ label: 'Terhidrasi', confidence: 90 })
-      }
-    }
-    img.onerror = () => resolve({ label: 'Terhidrasi', confidence: 88 })
-    img.src = dataUrl
-  })
 }
 
 /* FR-22 & FR-23: Riwayat Detail & Hapus */

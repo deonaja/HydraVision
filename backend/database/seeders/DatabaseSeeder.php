@@ -33,7 +33,7 @@ class DatabaseSeeder extends Seeder
         $terhidrasiRecs = [
             [
                 'title' => 'Pertahankan Kelembapan Kulit',
-                'body'  => 'Kulit Anda dalam kondisi terhidrasi dengan baik. Terus gunakan pelembap ringan setiap hari untuk menjaga kelembapan optimal. Pilih pelembap berbahan dasar air (water-based) agar kulit tidak terasa berat.',
+                'body'  => 'Kulit Anda sudah terhidrasi dengan baik. Tetap gunakan pelembap ringan setiap hari agar kelembapannya terjaga. Pilih yang water-based agar tidak terasa berat di kulit.',
             ],
             [
                 'title' => 'Minum Air yang Cukup',
@@ -57,10 +57,10 @@ class DatabaseSeeder extends Seeder
         $keringRecs = [
             [
                 'title' => 'Gunakan Pelembap Intensif',
-                'body'  => 'Kulit Anda membutuhkan hidrasi ekstra. Gunakan pelembap intensif berbahan ceramide, hyaluronic acid, atau glycerin segera setelah mandi saat kulit masih sedikit lembap untuk mengunci moisture.',
+                'body'  => 'Kulit Anda membutuhkan hidrasi ekstra. Gunakan pelembap intensif berbahan ceramide, hyaluronic acid, atau glycerin segera setelah mandi, saat kulit masih sedikit lembap, agar kelembapannya terjaga.',
             ],
             [
-                'title' => 'Hindari Sabun Berbahan Keras',
+                'title' => 'Hindari Sabun yang Keras',
                 'body'  => 'Gunakan sabun muka dan sabun mandi yang bebas sulfat dan bahan keras. Pilih produk berlabel "gentle" atau "for sensitive/dry skin" untuk menghindari iritasi lebih lanjut.',
             ],
             [

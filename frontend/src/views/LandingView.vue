@@ -1,107 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
-import {
-  NON_MEDICAL_DISCLAIMER,
-  PHOTO_GUIDELINES,
-  stagedLandingUpload,
-  validateSkinImageFile,
-} from '@/services/mockStore'
-import { isAuthenticated, isAdmin, setPostLoginDestination } from '@/services/authStore'
+import { NON_MEDICAL_DISCLAIMER, PHOTO_GUIDELINES } from '@/services/mockStore'
+import { isAuthenticated, isAdmin } from '@/services/authStore'
 import HvIcon from '@/components/HvIcon.vue'
 
-interface SampleStripItem {
-  id: string
-  date: string
-  label: 'Terhidrasi' | 'Kering'
-  confidence: number
-  advice: string
-}
-
-const sampleHistory: SampleStripItem[] = [
-  {
-    id: 's1',
-    date: '18 Nov',
-    label: 'Terhidrasi',
-    confidence: 91,
-    advice: 'Gunakan pelembap ringan dan cukupi minum air putih.',
-  },
-  {
-    id: 's2',
-    date: '14 Nov',
-    label: 'Kering',
-    confidence: 84,
-    advice: 'Oleskan pelembap berbahan ceramide segera setelah mencuci wajah.',
-  },
-  {
-    id: 's3',
-    date: '10 Nov',
-    label: 'Terhidrasi',
-    confidence: 88,
-    advice: 'Pertahankan pembersih wajah pH seimbang dan tabir surya siang hari.',
-  },
-  {
-    id: 's4',
-    date: '06 Nov',
-    label: 'Kering',
-    confidence: 82,
-    advice: 'Hindari air terlalu panas saat mencuci wajah dan batasi eksfoliasi.',
-  },
-]
-
-const router = useRouter()
-const activeSample = ref<SampleStripItem>(sampleHistory[0])
-const fileInputRef = ref<HTMLInputElement | null>(null)
-const isDragging = ref(false)
-const uploadError = ref<string | null>(null)
-
-function triggerFilePicker() {
-  uploadError.value = null
-  fileInputRef.value?.click()
-}
-
-function stageFileAndContinue(file: File) {
-  uploadError.value = null
-  const check = validateSkinImageFile(file)
-  if (!check.ok) {
-    uploadError.value = check.error
-    return
-  }
-  const reader = new FileReader()
-  reader.onload = () => {
-    stagedLandingUpload.fileName = file.name
-    stagedLandingUpload.dataUrl = typeof reader.result === 'string' ? reader.result : null
-    if (isAuthenticated.value) {
-      router.push('/classify')
-    } else {
-      setPostLoginDestination('/classify')
-      router.push('/login')
-    }
-  }
-  reader.readAsDataURL(file)
-}
-
-function onFileChange(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  if (file) stageFileAndContinue(file)
-  input.value = ''
-}
-
-function onDrop(event: DragEvent) {
-  isDragging.value = false
-  const file = event.dataTransfer?.files?.[0]
-  if (file) stageFileAndContinue(file)
-}
-
-function goStartCheck() {
-  if (isAuthenticated.value) {
-    router.push('/classify')
-  } else {
-    setPostLoginDestination('/classify')
-    router.push('/login')
-  }
-}
+// Hasil asli model untuk foto sampel-kering.jpg
+const sampleResult = { label: 'Kering', confidence: 100 }
 </script>
 
 <template>
@@ -136,78 +39,48 @@ function goStartCheck() {
       <!-- First viewport: Linen & Clay Vanity Table -->
       <section class="hero-stage">
         <div class="hero-header">
-          <h1>Cek Hidrasi Kulit dari Satu Foto</h1>
+          <h1>Cek Hidrasi Kulit dengan Mikroskop Digital</h1>
           <p class="hero-subtitle">
-            Ketahui kondisi kulit <strong>Terhidrasi</strong> atau <strong>Kering</strong> beserta
-            tingkat keyakinan dan saran perawatan harian.
+            Ketahui apakah kulit Anda <strong>Terhidrasi</strong> atau <strong>Kering</strong>,
+            lengkap dengan tingkat keyakinan AI dan saran perawatan.
           </p>
         </div>
 
         <div class="vanity-workspace">
           <!-- Signature sculpted two-compartment terracotta vanity tray plate -->
           <div class="vanity-tray hero-tray">
-            <!-- Left well: Working upload dropzone + primary CTA -->
-            <div
-              class="vanity-tray-well upload-well"
-              :class="{ 'is-dragging': isDragging }"
-              @dragover.prevent="isDragging = true"
-              @dragleave.prevent="isDragging = false"
-              @drop.prevent="onDrop"
-            >
-              <input
-                ref="fileInputRef"
-                type="file"
-                accept=".jpg,.jpeg,.png,image/jpeg,image/png"
-                class="sr-only"
-                @change="onFileChange"
-              />
-              <div class="dropzone-frame" @click="triggerFilePicker">
-                <HvIcon name="upload" :size="28" class="dropzone-glyph" />
-                <p class="dropzone-title">
-                  <strong>Unggah Foto Kulit</strong> · JPG/PNG maks 5 MB
+            <!-- Kiri: ajakan mulai (unggah foto dilakukan di halaman Cek Kulit) -->
+            <div class="vanity-tray-well start-well">
+              <div class="start-copy">
+                <h2>Periksa Kondisi Kulit Anda</h2>
+                <p>
+                  Siapkan foto dari mikroskop digital. Hasil analisis akan tampil dalam beberapa saat.
                 </p>
-                <p v-if="uploadError" class="dropzone-error" role="alert">
-                  {{ uploadError }}
-                </p>
-                <button
-                  type="button"
-                  class="btn btn-primary btn-lg tray-cta"
-                  @click.stop="goStartCheck"
-                >
+                <RouterLink to="/classify" class="btn btn-primary btn-lg tray-cta">
                   Mulai Cek Kulit
-                </button>
+                </RouterLink>
               </div>
             </div>
 
-            <!-- Right well: Ivory ceramic dish displaying live sample verdict -->
+            <!-- Kanan: contoh foto mikroskop dan hasilnya -->
             <div class="vanity-tray-well result-well">
-              <article class="ceramic-dish" aria-live="polite">
-                <Transition name="dish-settle" mode="out-in">
-                  <div :key="activeSample.id" class="dish-content">
-                    <span
-                      class="badge dish-badge"
-                      :class="
-                        activeSample.label === 'Terhidrasi'
-                          ? 'badge-hydrated-solid'
-                          : 'badge-dry-solid'
-                      "
-                    >
-                      <HvIcon name="droplet" :size="14" />
-                      <span>Hasil Analisis · Contoh</span>
-                    </span>
-
-                    <p class="dish-verdict tabular">
-                      {{ activeSample.label }} — {{ activeSample.confidence }}%
-                    </p>
-                    <p class="dish-sub">Keyakinan simulasi · {{ activeSample.date }}</p>
-
-                    <div class="dish-advice">
-                      <p class="dish-advice-title">Saran Perawatan</p>
-                      <p class="dish-advice-body">{{ activeSample.advice }}</p>
-                    </div>
-                  </div>
-                </Transition>
-              </article>
+              <figure class="sample-photo">
+                <img
+                  src="/images/sampel-kering.jpg"
+                  alt="Contoh foto kulit kering dari mikroskop digital"
+                />
+                <figcaption>
+                  <span class="sample-note">Contoh hasil</span>
+                  <span class="sample-row tabular">
+                    <strong>{{ sampleResult.label }}</strong>
+                    <strong>{{ sampleResult.confidence }}%</strong>
+                  </span>
+                  <span class="sample-bar" aria-hidden="true">
+                    <span :style="{ width: `${sampleResult.confidence}%` }"></span>
+                  </span>
+                  <span class="sample-note">Tingkat keyakinan AI</span>
+                </figcaption>
+              </figure>
             </div>
           </div>
 
@@ -215,6 +88,10 @@ function goStartCheck() {
           <aside class="guide-column" aria-label="Panduan Foto dan Keterangan">
             <h2>Panduan Foto</h2>
             <ul class="guide-checklist">
+              <li>
+                <HvIcon name="check-circle" :size="19" />
+                <span>Gunakan mikroskop digital</span>
+              </li>
               <li>
                 <HvIcon name="check-circle" :size="19" />
                 <span>Pencahayaan cukup</span>
@@ -233,31 +110,6 @@ function goStartCheck() {
           </aside>
         </div>
 
-        <!-- Serial dated history comparison strip (interactive) -->
-        <div class="history-strip-wrap">
-          <p class="strip-legend">
-            Contoh riwayat simulasi — klik salah satu tanggal untuk melihat pratinjau hasil
-          </p>
-          <div class="history-strip" role="tablist" aria-label="Contoh riwayat pengecekan berkala">
-            <button
-              v-for="item in sampleHistory"
-              :key="item.id"
-              type="button"
-              role="tab"
-              :aria-selected="activeSample.id === item.id"
-              class="strip-chip tabular"
-              :class="{
-                'is-selected': activeSample.id === item.id,
-                'is-dry': item.label === 'Kering',
-                'is-hydrated': item.label === 'Terhidrasi',
-              }"
-              @click="activeSample = item"
-            >
-              <span class="chip-date-label">{{ item.date }} · {{ item.label }}</span>
-              <strong class="chip-score">{{ item.confidence }}%</strong>
-            </button>
-          </div>
-        </div>
       </section>
     </div>
 
@@ -267,44 +119,42 @@ function goStartCheck() {
       <section id="cara-kerja" class="flow-section">
         <div class="section-inner">
           <div class="section-heading">
-            <h2>Satu Alur Jelas dari Foto hingga Riwayat</h2>
+            <h2>Cara Kerja HydraVision</h2>
             <p>
-              Dirancang agar pengecekan kulit harian terasa cepat di ponsel maupun lega ditinjau
-              kembali di layar desktop.
+              Siapkan foto dari mikroskop digital, kemudian ikuti empat langkah berikut.
             </p>
           </div>
 
           <ol class="flow-track">
             <li class="flow-step">
               <span class="step-index tabular">1</span>
-              <h3>Unggah & Validasi Foto</h3>
+              <h3>Unggah Foto</h3>
               <p>
-                Pilih foto kulit berformat JPG, JPEG, atau PNG (maksimal 5 MB) lalu periksa
-                pratinjau sebelum diproses.
+                Pilih foto mikroskop berformat JPG, JPEG, atau PNG (maksimal 5 MB), kemudian periksa kembali sebelum diproses.
               </p>
             </li>
             <li class="flow-step">
               <span class="step-index tabular">2</span>
-              <h3>Klasifikasi AI Transparan</h3>
+              <h3>Analisis oleh AI</h3>
               <p>
-                Sistem mengklasifikasikan kulit sebagai Terhidrasi atau Kering lengkap dengan
-                persentase keyakinan model.
+                AI menentukan apakah kulit Anda Terhidrasi atau Kering, beserta persentase
+                keyakinannya.
               </p>
             </li>
             <li class="flow-step">
               <span class="step-index tabular">3</span>
-              <h3>Saran Perawatan Harian</h3>
+              <h3>Saran Perawatan</h3>
               <p>
-                Tampilkan langkah perawatan umum sesuai kelas hasil, selalu disertai keterangan
-                bahwa hasil bukan diagnosis medis.
+                Anda memperoleh saran perawatan umum sesuai hasil analisis. Hasil ini bukan
+                diagnosis medis.
               </p>
             </li>
             <li class="flow-step">
               <span class="step-index tabular">4</span>
-              <h3>Riwayat Tersimpan Otomatis</h3>
+              <h3>Simpan ke Riwayat</h3>
               <p>
-                Setiap pemeriksaan langsung tercatat ke riwayat pribadi agar perubahan kulit bisa
-                disaring berdasarkan tanggal dan hasil.
+                Login untuk menyimpan hasil dan memantau perubahan kondisi kulit dari waktu ke
+                waktu.
               </p>
             </li>
           </ol>
@@ -315,16 +165,15 @@ function goStartCheck() {
       <section id="panduan-foto" class="honesty-section">
         <div class="section-inner honesty-grid">
           <div class="honesty-rules ceramic-panel">
-            <h2>Tiga Syarat Foto yang Jujur</h2>
+            <h2>Panduan Foto untuk Hasil yang Akurat</h2>
             <p class="honesty-lead">
-              Kualitas pembacaan hidrasi bergantung pada kejernihan foto yang Anda unggah. Pastikan
-              tiga hal berikut sebelum memulai klasifikasi:
+              Hasil analisis sangat bergantung pada kualitas foto. Sebelum memulai, perhatikan empat hal berikut:
             </p>
             <dl class="rule-list">
               <div v-for="rule in PHOTO_GUIDELINES" :key="rule.id" class="rule-row">
                 <dt>
                   <HvIcon
-                    :name="rule.id === 'light' ? 'sun' : rule.id === 'clear' ? 'focus' : 'ban'"
+                    :name="rule.icon"
                     :size="18"
                   />
                   <span>{{ rule.title }}</span>
@@ -332,26 +181,49 @@ function goStartCheck() {
                 <dd>{{ rule.detail }}</dd>
               </div>
             </dl>
+            <p class="guide-note">
+              <HvIcon name="info" :size="18" />
+              <span>{{ NON_MEDICAL_DISCLAIMER }}</span>
+            </p>
           </div>
 
           <div class="honesty-scope">
             <div class="vanity-tray scope-clay-tray">
               <div class="vanity-tray-well scope-clay-well">
                 <div>
-                  <h2>Batas Analisis & Transparansi</h2>
-                  <p class="scope-disclaimer-text">{{ NON_MEDICAL_DISCLAIMER }}</p>
-                </div>
-                <div class="scope-demo-section">
-                  <h3>Mode Demonstrasi Frontend</h3>
-                  <p>
-                    Versi ini berjalan mandiri di browser menggunakan akun demo User & Admin serta
-                    simulasi klasifikasi lokal agar seluruh alur cek kulit, riwayat, dan pengelolaan
-                    dapat langsung dicoba.
+                  <h2>Contoh Foto Kulit</h2>
+                  <p class="scope-lead">
+                    Perbandingan foto kulit terhidrasi dan kering dari mikroskop digital.
                   </p>
-                  <div class="scope-actions">
-                    <RouterLink to="/login" class="btn btn-ceramic">Masuk Akun Demo</RouterLink>
-                    <RouterLink to="/register" class="btn btn-espresso">Daftar Akun Baru</RouterLink>
+                  <div class="compare-grid">
+                    <figure>
+                      <img src="/images/sampel-terhidrasi.jpg" alt="Contoh foto kulit terhidrasi" />
+                      <figcaption><span class="compare-dot is-indigo"></span>Terhidrasi</figcaption>
+                    </figure>
+                    <figure>
+                      <img src="/images/sampel-kering.jpg" alt="Contoh foto kulit kering" />
+                      <figcaption><span class="compare-dot is-clay"></span>Kering</figcaption>
+                    </figure>
                   </div>
+                </div>
+                <div class="scope-account">
+                  <h3>Simpan Riwayat Pengecekan</h3>
+                  <template v-if="isAuthenticated">
+                    <p>Hasil pengecekan Anda tersimpan otomatis dan dapat dilihat kapan saja.</p>
+                    <div class="scope-actions">
+                      <RouterLink to="/history" class="btn btn-ceramic">Lihat Riwayat</RouterLink>
+                    </div>
+                  </template>
+                  <template v-else>
+                    <p>
+                      Anda dapat langsung memeriksa kulit tanpa login. Untuk menyimpan hasil ke
+                      riwayat, silahkan login atau daftarkan akun baru.
+                    </p>
+                    <div class="scope-actions">
+                      <RouterLink to="/login" class="btn btn-ceramic">Login</RouterLink>
+                      <RouterLink to="/register" class="btn btn-espresso">Daftar Akun Baru</RouterLink>
+                    </div>
+                  </template>
                 </div>
               </div>
             </div>
@@ -364,13 +236,7 @@ function goStartCheck() {
       <div class="footer-inner">
         <div class="footer-brand">
           <span class="brand-wordmark">HydraVision</span>
-          <p>Aplikasi web klasifikasi kondisi hidrasi kulit berbasis AI (Terhidrasi / Kering).</p>
-        </div>
-        <div class="footer-links">
-          <a href="#cara-kerja">Cara Kerja</a>
-          <a href="#panduan-foto">Panduan Foto</a>
-          <RouterLink to="/login">Masuk</RouterLink>
-          <RouterLink to="/register">Daftar</RouterLink>
+          <p>Aplikasi web klasifikasi kondisi hidrasi kulit berbasis AI melalui foto mikroskop digital.</p>
         </div>
       </div>
     </footer>
@@ -512,66 +378,15 @@ function goStartCheck() {
   min-height: 368px;
 }
 
-.upload-well {
+.start-well {
   /* Seated strictly inside the measured sunlit clay floor (clearing top 12.4% & left 6.1% inner walls) */
-  padding: 52px 24px 30px 58px;
+  padding: 52px 32px 30px 92px;
   display: flex;
   align-items: stretch;
   background: transparent;
   border: none;
   box-shadow: none;
   transition: background-color var(--dur-fast) var(--ease-out);
-}
-
-.upload-well.is-dragging {
-  background: rgba(58, 20, 8, 0.22);
-}
-
-.dropzone-frame {
-  width: 100%;
-  border: 1.5px dashed rgba(250, 246, 239, 0.56);
-  border-radius: var(--radius-sm);
-  padding: 24px 20px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  gap: 12px;
-  cursor: pointer;
-  color: var(--ink-on-clay);
-  transition:
-    border-color var(--dur-fast) var(--ease-out),
-    background-color var(--dur-fast) var(--ease-out);
-}
-
-.dropzone-frame:hover {
-  border-color: rgba(250, 246, 239, 0.92);
-  background: rgba(255, 248, 240, 0.08);
-}
-
-.dropzone-glyph {
-  color: var(--ceramic-ivory);
-}
-
-.dropzone-title {
-  font-size: 0.9375rem;
-  color: rgba(250, 246, 239, 0.94);
-}
-
-.dropzone-title strong {
-  color: var(--ink-on-clay);
-  font-weight: 600;
-}
-
-.dropzone-error {
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: var(--radius-xs);
-  background: var(--ceramic-ivory);
-  color: var(--state-danger-fg);
-  font-size: 0.8125rem;
-  font-weight: 500;
 }
 
 .tray-cta {
@@ -590,99 +405,87 @@ function goStartCheck() {
   box-shadow: none;
 }
 
-.ceramic-dish {
+.start-copy {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 12px;
+  color: var(--ink-on-clay);
+}
+
+.start-copy h2 {
+  font-size: clamp(1.4rem, 2.1vw, 1.75rem);
+  color: var(--ink-on-clay);
+}
+
+.start-copy p {
+  max-width: 34ch;
+  margin-bottom: 8px;
+  line-height: 1.5;
+}
+
+.sample-photo {
   position: relative;
   width: 100%;
-  background: linear-gradient(155deg, #efe7da 0%, #f6f0e6 34%, #f8f3ea 100%);
+  min-height: 270px;
+  margin: 0;
+  overflow: hidden;
   border: 1px solid rgba(118, 56, 28, 0.28);
   border-radius: 9px;
-  padding: 20px 18px 18px;
   box-shadow:
-    inset 0 2px 6px rgba(96, 40, 18, 0.12),
-    inset 2px 0 6px rgba(96, 40, 18, 0.09),
-    inset -1px -1px 0 rgba(255, 250, 243, 0.8),
     0 1px 2px rgba(48, 16, 6, 0.42),
     4px 6px 14px rgba(54, 19, 8, 0.34);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  overflow: hidden;
 }
 
-/* Soft morning wall-shadow falloff from upper-left tray rim onto the ceramic dish */
-.ceramic-dish::before {
-  content: '';
+.sample-photo img {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background:
-    linear-gradient(180deg, rgba(92, 38, 16, 0.14) 0%, rgba(92, 38, 16, 0.03) 18%, transparent 40%),
-    linear-gradient(90deg, rgba(92, 38, 16, 0.11) 0%, rgba(92, 38, 16, 0.025) 14%, transparent 32%);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
-.dish-content {
-  position: relative;
-  z-index: 1;
+.sample-photo figcaption {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 7px;
+  background: var(--ceramic-ivory);
+  box-shadow: 0 4px 14px rgba(33, 27, 23, 0.2);
 }
 
-.dish-settle-enter-active,
-.dish-settle-leave-active {
-  transition:
-    opacity 180ms var(--ease-out),
-    transform 180ms var(--ease-out);
+.sample-note {
+  font-size: 0.82rem;
+  color: var(--ink-umber);
 }
 
-.dish-settle-enter-from {
-  opacity: 0;
-  transform: translateY(4px);
-}
-
-.dish-settle-leave-to {
-  opacity: 0;
-  transform: translateY(-4px);
-}
-
-.dish-badge {
-  align-self: flex-start;
-  margin-bottom: 4px;
-}
-
-.dish-verdict {
+.sample-row {
+  display: flex;
+  justify-content: space-between;
   font-family: var(--font-display);
-  font-size: clamp(1.22rem, 1.52vw, 1.46rem);
-  font-weight: 700;
+  font-size: 1.3rem;
+  line-height: 1.1;
   color: var(--ink-espresso);
-  letter-spacing: -0.025em;
-  line-height: 1.15;
-  white-space: nowrap;
 }
 
-.dish-sub {
-  font-size: 0.9rem;
-  color: var(--ink-umber);
-  margin-bottom: 8px;
+.sample-bar {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--linen-deep);
 }
 
-.dish-advice {
-  padding-top: 12px;
-  border-top: 1px solid var(--ceramic-border);
-}
-
-.dish-advice-title {
-  font-size: 0.875rem;
-  font-weight: 700;
-  color: var(--ink-espresso);
-  margin-bottom: 4px;
-}
-
-.dish-advice-body {
-  font-size: 0.9rem;
-  color: var(--ink-umber);
-  line-height: 1.48;
+.sample-bar span {
+  display: block;
+  height: 100%;
+  background: var(--clay-body);
 }
 
 /* Guide column */
@@ -725,79 +528,6 @@ function goStartCheck() {
   font-size: 0.9375rem;
   color: var(--ink-umber);
   font-weight: 500;
-}
-
-/* Serial history contact strip */
-.history-strip-wrap {
-  margin-top: 26px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.strip-legend {
-  font-size: 0.84rem;
-  font-weight: 500;
-  color: var(--ink-umber);
-}
-
-.history-strip {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.strip-chip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-height: 54px;
-  padding: 0 18px;
-  border-radius: var(--radius-sm);
-  background: var(--ceramic-ivory);
-  border: 1.5px solid var(--ceramic-border);
-  color: var(--ink-espresso);
-  font-size: 0.9375rem;
-  box-shadow: 0 2px 6px rgba(33, 27, 23, 0.06);
-  transition:
-    transform var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out),
-    background-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
-}
-
-.strip-chip:hover {
-  transform: translateY(-1px);
-  border-color: var(--ink-umber);
-}
-
-.strip-chip.is-dry {
-  background-color: var(--clay-body);
-  background-image:
-    linear-gradient(160deg, rgba(248, 198, 166, 0.14) 0%, transparent 45%, rgba(56, 18, 6, 0.18) 100%),
-    url("/images/terracotta-tile.png");
-  background-size: auto, 260px 260px;
-  border-color: #7f361b;
-  color: var(--ink-on-clay);
-  box-shadow:
-    inset 0 1.5px 0 rgba(246, 192, 160, 0.34),
-    inset 0 -1.5px 1px rgba(74, 24, 9, 0.38),
-    0 3px 8px rgba(48, 24, 14, 0.16);
-}
-
-.strip-chip.is-selected.is-hydrated {
-  border-color: var(--indigo-primary);
-  box-shadow: 0 0 0 2px rgba(35, 75, 114, 0.22);
-}
-
-.strip-chip.is-selected.is-dry {
-  border-color: var(--ink-espresso);
-  box-shadow: 0 0 0 2px rgba(33, 27, 23, 0.24);
-}
-
-.chip-score {
-  font-weight: 700;
 }
 
 /* Section 2: Continuous flow */
@@ -952,24 +682,24 @@ function goStartCheck() {
   margin-bottom: 10px;
 }
 
-.scope-disclaimer-text {
+.scope-lead {
   color: rgba(251, 246, 240, 0.94);
   font-size: 0.95rem;
   line-height: 1.6;
 }
 
-.scope-demo-section {
+.scope-account {
   padding-top: 22px;
   border-top: 1px solid rgba(250, 246, 239, 0.28);
 }
 
-.scope-demo-section h3 {
+.scope-account h3 {
   color: var(--ink-on-clay);
   font-size: 1.05rem;
   margin-bottom: 8px;
 }
 
-.scope-demo-section p {
+.scope-account p {
   font-size: 0.9rem;
   color: rgba(251, 246, 240, 0.9);
   margin-bottom: 18px;
@@ -980,6 +710,71 @@ function goStartCheck() {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+}
+
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.compare-grid figure {
+  margin: 0;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--ceramic-ivory);
+  box-shadow:
+    0 1px 2px rgba(48, 16, 6, 0.42),
+    4px 6px 14px rgba(54, 19, 8, 0.3);
+}
+
+.compare-grid img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.compare-grid figcaption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ink-espresso);
+}
+
+.compare-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.compare-dot.is-indigo {
+  background: var(--indigo-primary);
+}
+
+.compare-dot.is-clay {
+  background: var(--clay-body);
+}
+
+.guide-note {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: var(--linen-soft);
+  color: var(--ink-umber);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.guide-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
 }
 
 /* Footer */
@@ -1006,24 +801,6 @@ function goStartCheck() {
   margin-top: 4px;
 }
 
-.footer-links {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 20px;
-  font-size: 0.9rem;
-}
-
-.footer-links a {
-  text-decoration: none;
-  color: var(--ink-espresso);
-  font-weight: 500;
-}
-
-.footer-links a:hover {
-  color: var(--indigo-primary);
-}
-
 @media (max-width: 1120px) {
   .vanity-hero-canvas {
     background-image: url("/images/linen-tile.png");
@@ -1038,10 +815,6 @@ function goStartCheck() {
     gap: 22px;
   }
 
-  .dish-verdict {
-    white-space: normal;
-  }
-
   .guide-column {
     background: var(--ceramic-ivory);
     border: 1.5px solid var(--ceramic-border);
@@ -1053,10 +826,6 @@ function goStartCheck() {
     flex-direction: row;
     flex-wrap: wrap;
     gap: 12px 24px;
-  }
-
-  .history-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .flow-track {
@@ -1083,9 +852,9 @@ function goStartCheck() {
     border: 1px solid #7f361b;
   }
 
-  .upload-well,
+  .start-well,
   .result-well {
-    padding: 22px 16px 16px 20px;
+    padding: 26px 24px 24px 32px;
     background-color: var(--clay-recess);
     background-image:
       linear-gradient(135deg, rgba(36, 10, 2, 0.36) 0%, rgba(44, 14, 4, 0.1) 36%, transparent 72%),
@@ -1117,16 +886,11 @@ function goStartCheck() {
     padding: 20px 16px 38px;
   }
 
-  .dropzone-frame {
-    padding: 22px 14px;
-  }
-
   .guide-checklist {
     flex-direction: column;
     gap: 10px;
   }
 
-  .history-strip,
   .flow-track {
     grid-template-columns: minmax(0, 1fr);
   }

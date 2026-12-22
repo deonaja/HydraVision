@@ -11,7 +11,7 @@ const mobileOpen = ref(false)
 const userNav = computed(() => [
   {
     to: isAdmin.value ? '/admin' : '/dashboard',
-    label: isAdmin.value ? 'Ringkasan Admin' : 'Dashboard',
+    label: isAdmin.value ? 'Dashboard Admin' : 'Dashboard',
     icon: 'home' as const,
   },
   { to: '/classify', label: 'Cek Kulit', icon: 'scan' as const },
@@ -29,9 +29,10 @@ function isActive(path: string) {
   return route.path === path
 }
 
-function handleLogout() {
+async function handleLogout() {
   mobileOpen.value = false
-  logoutUser()
+  // Tunggu sesi terhapus dulu, agar guard /login tidak mengembalikan ke dashboard
+  await logoutUser()
   router.push('/login')
 }
 </script>
@@ -73,7 +74,7 @@ function handleLogout() {
 
         <template v-if="isAdmin">
           <div class="nav-divider" role="separator"></div>
-          <p class="nav-group-title">Pengelolaan Sistem</p>
+          <p class="nav-group-title">Menu Admin</p>
           <ul class="nav-list">
             <li v-for="item in adminNav" :key="item.to">
               <RouterLink
@@ -97,7 +98,7 @@ function handleLogout() {
           </div>
           <div class="account-meta">
             <strong class="account-name">{{ currentUser.name }}</strong>
-            <span class="account-role">{{ isAdmin ? 'Admin' : 'Pengguna' }}</span>
+            <span class="account-role">{{ isAdmin ? 'Admin' : 'User' }}</span>
           </div>
         </div>
         <button type="button" class="btn btn-ceramic btn-sm logout-btn" @click="handleLogout">
@@ -125,7 +126,6 @@ function handleLogout() {
           </span>
           <span class="brand-name">HydraVision</span>
         </RouterLink>
-        <span class="badge badge-demo">Mode Simulasi</span>
       </header>
 
       <main class="shell-content">
@@ -391,12 +391,6 @@ function handleLogout() {
     text-overflow: ellipsis;
   }
 
-  .mobile-bar .badge-demo {
-    font-size: 0.72rem;
-    padding: 4px 8px;
-    flex-shrink: 0;
-  }
-
   .menu-trigger {
     flex-shrink: 0;
     width: 42px;
@@ -411,12 +405,6 @@ function handleLogout() {
 
   .shell-content {
     padding: 20px 16px max(44px, env(safe-area-inset-bottom));
-  }
-}
-
-@media (max-width: 360px) {
-  .mobile-bar .badge-demo {
-    display: none;
   }
 }
 </style>

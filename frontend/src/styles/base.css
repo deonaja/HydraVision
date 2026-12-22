@@ -82,6 +82,7 @@ a {
   color: var(--indigo-primary);
   text-underline-offset: 0.2em;
   text-decoration-thickness: 1.5px;
+  text-decoration-skip-ink: none;
 }
 
 a:hover {
@@ -517,4 +518,10 @@ button {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Microsoft Edge menambahkan ikon mata sendiri di kolom password; kita sudah punya tombolnya */
+input[type='password']::-ms-reveal,
+input[type='password']::-ms-clear {
+  display: none;
 }

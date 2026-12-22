@@ -81,15 +81,14 @@ async function confirmDelete() {
     <div class="history-page">
       <header class="page-head">
         <div>
-          <h1>Riwayat Klasifikasi</h1>
+          <h1>Riwayat Pengecekan</h1>
           <p class="page-sub">
-            Tinjau perbandingan kondisi kulit Anda lintas tanggal, buka detail saran perawatan, atau
-            hapus catatan lama.
+            Lihat perkembangan kondisi kulit Anda dari waktu ke waktu beserta saran perawatannya.
           </p>
         </div>
         <RouterLink to="/classify" class="btn btn-primary">
           <HvIcon name="upload" :size="17" />
-          <span>Cek Kulit Baru</span>
+          <span>Cek Kulit Lagi</span>
         </RouterLink>
       </header>
 
@@ -97,7 +96,7 @@ async function confirmDelete() {
       <section class="filter-bar ceramic-panel" aria-label="Filter dan urutan riwayat">
         <div class="filter-row">
           <div class="field filter-field">
-            <label for="filter-label" class="field-label">Hasil Klasifikasi</label>
+            <label for="filter-label" class="field-label">Hasil</label>
             <select id="filter-label" v-model="query.label" class="field-select">
               <option value="Semua">Semua Hasil</option>
               <option value="Terhidrasi">Terhidrasi</option>
@@ -118,8 +117,8 @@ async function confirmDelete() {
           <div class="field filter-field">
             <label for="filter-sort" class="field-label">Urutkan</label>
             <select id="filter-sort" v-model="query.sortBy" class="field-select">
-              <option value="newest">Terbaru lebih dulu</option>
-              <option value="oldest">Terlama lebih dulu</option>
+              <option value="newest">Terbaru</option>
+              <option value="oldest">Terlama</option>
               <option value="confidence_desc">Keyakinan tertinggi</option>
               <option value="confidence_asc">Keyakinan terendah</option>
             </select>
@@ -129,7 +128,7 @@ async function confirmDelete() {
         <div class="filter-footer">
           <p class="result-count tabular">
             Menampilkan <strong>{{ filteredHistory.length }}</strong> dari
-            <strong>{{ myHistory.length }}</strong> catatan riwayat
+            <strong>{{ myHistory.length }}</strong> riwayat
           </p>
           <button
             v-if="hasActiveFilters"
@@ -137,7 +136,7 @@ async function confirmDelete() {
             class="btn btn-ghost btn-sm"
             @click="resetFilters"
           >
-            Atur ulang filter
+            Reset filter
           </button>
         </div>
       </section>
@@ -173,7 +172,7 @@ async function confirmDelete() {
             </div>
 
             <p class="row-date tabular">{{ formatDateFull(item.createdAt) }}</p>
-            <p class="row-file">Berkas: {{ item.fileName }}</p>
+            <p class="row-file">File: {{ item.fileName }}</p>
           </div>
 
           <div class="row-actions">
@@ -193,17 +192,17 @@ async function confirmDelete() {
       </section>
 
       <section v-else class="empty-state ceramic-panel">
-        <h2>{{ myHistory.length === 0 ? 'Belum ada riwayat klasifikasi' : 'Tidak ada riwayat yang cocok' }}</h2>
+        <h2>{{ myHistory.length === 0 ? 'Belum ada riwayat' : 'Tidak ada riwayat yang cocok' }}</h2>
         <p>
           {{
             myHistory.length === 0
-              ? 'Setiap kali Anda mengklasifikasikan foto kulit, hasilnya otomatis disimpan di halaman ini.'
-              : 'Coba ubah rentang tanggal atau filter kelas hasil untuk melihat catatan lainnya.'
+              ? 'Hasil setiap pengecekan akan ditampilkan di halaman ini secara otomatis.'
+              : 'Silakan ubah rentang tanggal atau filter hasil.'
           }}
         </p>
         <div class="empty-actions">
           <RouterLink v-if="myHistory.length === 0" to="/classify" class="btn btn-primary">
-            Mulai Klasifikasi Pertama
+            Cek Kulit Sekarang
           </RouterLink>
           <button v-else type="button" class="btn btn-ceramic" @click="resetFilters">
             Tampilkan Semua Riwayat
@@ -214,9 +213,9 @@ async function confirmDelete() {
       <!-- FR-23: Delete Confirmation Dialog -->
       <ConfirmDialog
         :open="deleteTargetId !== null"
-        title="Hapus data riwayat ini?"
-        message="Catatan foto, skor keyakinan, dan saran perawatan pada tanggal tersebut akan dihapus permanen dari daftar riwayat Anda."
-        confirm-label="Ya, Hapus Riwayat"
+        title="Hapus riwayat ini?"
+        message="Foto dan hasil analisis akan dihapus secara permanen dan tidak dapat dikembalikan."
+        confirm-label="Ya, Hapus"
         tone="danger"
         @confirm="confirmDelete"
         @cancel="deleteTargetId = null"

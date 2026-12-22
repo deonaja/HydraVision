@@ -5,6 +5,7 @@ import LandingView from '@/views/LandingView.vue'
 import LoginView from '@/views/LoginView.vue'
 import RegisterView from '@/views/RegisterView.vue'
 import ForgotPasswordView from '@/views/ForgotPasswordView.vue'
+import ResetPasswordView from '@/views/ResetPasswordView.vue'
 import UserDashboardView from '@/views/UserDashboardView.vue'
 import ClassifyView from '@/views/ClassifyView.vue'
 import HistoryView from '@/views/HistoryView.vue'
@@ -33,6 +34,8 @@ const router = createRouter({
       component: ForgotPasswordView,
       meta: { guestOnly: true },
     },
+    // Dibuka dari tautan email, jadi tetap bisa diakses walaupun sedang login
+    { path: '/reset-password', name: 'reset-password', component: ResetPasswordView },
     {
       path: '/dashboard',
       name: 'dashboard',
@@ -43,7 +46,6 @@ const router = createRouter({
       path: '/classify',
       name: 'classify',
       component: ClassifyView,
-      meta: { requiresAuth: true },
     },
     {
       path: '/history',

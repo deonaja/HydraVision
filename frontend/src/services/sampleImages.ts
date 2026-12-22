@@ -67,3 +67,16 @@ export function createSyntheticSamplePhoto(variant: 'hydrated-1' | 'dry-1' | 'hy
 </svg>`
   return encodeSvg(svg)
 }
+
+/** Muat foto sampel asli (mikroskop digital) sebagai data URL. */
+export async function loadSamplePhoto(url: string): Promise<string> {
+  const res = await fetch(url)
+  const blob = await res.blob()
+  if (!res.ok || !blob.type.startsWith('image/')) throw new Error('Sampel gagal dimuat.')
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(new Error('Sampel gagal dimuat.'))
+    reader.readAsDataURL(blob)
+  })
+}
