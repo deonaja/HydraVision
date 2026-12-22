@@ -38,15 +38,15 @@ async function handleDelete() {
       <div class="back-row">
         <RouterLink to="/history" class="back-link">
           <HvIcon name="arrow-left" :size="17" />
-          <span>Kembali ke Daftar Riwayat</span>
+          <span>Kembali ke Riwayat</span>
         </RouterLink>
       </div>
 
       <template v-if="record">
         <header class="page-head">
           <div>
-            <h1>Detail Hasil Klasifikasi</h1>
-            <p class="page-sub tabular">Dicatat pada {{ formatDateFull(record.createdAt) }}</p>
+            <h1>Detail Hasil</h1>
+            <p class="page-sub tabular">Diperiksa pada {{ formatDateFull(record.createdAt) }}</p>
           </div>
           <button type="button" class="btn btn-danger" @click="confirmOpen = true">
             <HvIcon name="trash" :size="16" />
@@ -88,15 +88,15 @@ async function handleDelete() {
 
               <dl class="meta-list">
                 <div>
-                  <dt>Nama Berkas</dt>
+                  <dt>Nama File</dt>
                   <dd>{{ record.fileName }}</dd>
                 </div>
                 <div>
-                  <dt>Waktu Pemeriksaan</dt>
+                  <dt>Waktu Pengecekan</dt>
                   <dd class="tabular">{{ formatDateFull(record.createdAt) }}</dd>
                 </div>
                 <div>
-                  <dt>ID Catatan</dt>
+                  <dt>ID Riwayat</dt>
                   <dd class="tabular">{{ record.id }}</dd>
                 </div>
               </dl>
@@ -105,7 +105,7 @@ async function handleDelete() {
         </section>
 
         <section class="ceramic-panel advice-panel">
-          <h2>Saran Perawatan yang Diberikan</h2>
+          <h2>Saran Perawatan</h2>
           <ul class="advice-grid">
             <li v-for="(item, idx) in record.recommendationsSnapshot" :key="idx">
               <h3>{{ item.title }}</h3>
@@ -117,14 +117,14 @@ async function handleDelete() {
         <div class="notice notice-disclaimer">
           <HvIcon name="info" :size="18" />
           <div>
-            <strong>Disclaimer Non-Medis:</strong> {{ NON_MEDICAL_DISCLAIMER }}
+            <strong>Disclaimer:</strong> {{ NON_MEDICAL_DISCLAIMER }}
           </div>
         </div>
 
         <ConfirmDialog
           :open="confirmOpen"
-          title="Hapus catatan klasifikasi ini?"
-          message="Data hasil dan foto yang tersimpan pada catatan ini akan dihapus permanen dari riwayat Anda."
+          title="Hapus riwayat ini?"
+          message="Foto dan hasil analisis akan dihapus secara permanen dan tidak dapat dikembalikan."
           confirm-label="Ya, Hapus"
           tone="danger"
           @confirm="handleDelete"
@@ -133,12 +133,12 @@ async function handleDelete() {
       </template>
 
       <section v-else-if="loading" class="ceramic-panel not-found">
-        <p>Memuat detail riwayat...</p>
+        <p>Memuat riwayat...</p>
       </section>
 
       <section v-else class="ceramic-panel not-found">
         <h1>Riwayat tidak ditemukan</h1>
-        <p>Catatan yang Anda cari mungkin sudah dihapus atau bukan milik akun saat ini.</p>
+        <p>Riwayat ini mungkin telah dihapus atau bukan milik akun Anda.</p>
         <RouterLink to="/history" class="btn btn-primary">Kembali ke Riwayat</RouterLink>
       </section>
     </div>

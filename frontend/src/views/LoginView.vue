@@ -11,17 +11,6 @@ const password = ref('')
 const showPassword = ref(false)
 const errorMessage = ref<string | null>(null)
 
-function fillDemo(role: 'user' | 'admin') {
-  errorMessage.value = null
-  if (role === 'admin') {
-    email.value = 'admin@hydravision.demo'
-    password.value = 'admin1234'
-  } else {
-    email.value = 'nadia@hydravision.demo'
-    password.value = 'user1234'
-  }
-}
-
 async function submitLogin() {
   errorMessage.value = null
   const result = await loginUser({ email: email.value, password: password.value })
@@ -63,27 +52,31 @@ async function submitLogin() {
         <aside class="auth-side vanity-tray">
           <div class="vanity-tray-well auth-side-well">
             <div class="ceramic-note">
-              <h2>Satu pintu masuk untuk User dan Admin</h2>
-              <p>
-                Masuk untuk mengunggah foto kulit, melihat persentase keyakinan AI, dan menyimpan
-                riwayat pengecekan secara otomatis.
-              </p>
-
-              <div class="demo-section">
-                <p class="demo-title">Akun Pengujian Cepat</p>
-                <div class="demo-buttons">
-                  <button type="button" class="btn btn-ceramic btn-sm" @click="fillDemo('user')">
-                    Isi Demo User
-                  </button>
-                  <button type="button" class="btn btn-ceramic btn-sm" @click="fillDemo('admin')">
-                    Isi Demo Admin
-                  </button>
-                </div>
-                <p class="demo-creds tabular">
-                  User: nadia@hydravision.demo / user1234<br />
-                  Admin: admin@hydravision.demo / admin1234
-                </p>
-              </div>
+              <h2>Selamat datang di HydraVision</h2>
+              <p>Dengan login, Anda dapat:</p>
+              <ul class="benefit-list">
+                <li>
+                  <HvIcon name="history" :size="19" />
+                  <div>
+                    <strong>Menyimpan riwayat</strong>
+                    <span>Setiap hasil pengecekan tersimpan otomatis beserta fotonya.</span>
+                  </div>
+                </li>
+                <li>
+                  <HvIcon name="droplet" :size="19" />
+                  <div>
+                    <strong>Memantau hidrasi kulit</strong>
+                    <span>Lihat perkembangan kondisi kulit dari waktu ke waktu.</span>
+                  </div>
+                </li>
+                <li>
+                  <HvIcon name="book-care" :size="19" />
+                  <div>
+                    <strong>Membaca kembali saran perawatan</strong>
+                    <span>Saran untuk setiap hasil dapat dibuka kapan saja.</span>
+                  </div>
+                </li>
+              </ul>
             </div>
           </div>
         </aside>
@@ -92,8 +85,7 @@ async function submitLogin() {
         <section class="auth-panel ceramic-panel">
           <h1>Masuk ke HydraVision</h1>
           <p class="auth-sub">
-            Masukkan email dan password terdaftar. Sistem otomatis mengarahkan ke dashboard sesuai
-            peran akun Anda.
+            Masukkan email dan password akun Anda.
           </p>
 
           <div v-if="errorMessage" class="notice notice-error" role="alert">
@@ -149,6 +141,10 @@ async function submitLogin() {
           <p class="auth-switch">
             Belum memiliki akun?
             <RouterLink to="/register">Daftar sekarang</RouterLink>
+          </p>
+          <p class="auth-switch auth-guest">
+            Ingin mencoba terlebih dahulu?
+            <RouterLink to="/classify">Cek kulit tanpa login</RouterLink>
           </p>
         </section>
       </div>
@@ -251,7 +247,6 @@ async function submitLogin() {
 
 .ceramic-note h2 {
   font-size: 1.45rem;
-  margin-bottom: 10px;
 }
 
 .ceramic-note > p {
@@ -260,30 +255,46 @@ async function submitLogin() {
   line-height: 1.55;
 }
 
-.demo-section {
-  padding-top: 18px;
-  border-top: 1px solid var(--ceramic-border);
+.benefit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 18px;
 }
 
-.demo-title {
-  font-size: 0.875rem;
-  font-weight: 700;
+.benefit-list li {
+  display: flex;
+  gap: 12px;
+}
+
+.benefit-list svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--indigo-primary);
+}
+
+.benefit-list strong,
+.benefit-list span {
+  display: block;
+}
+
+.benefit-list strong {
+  font-size: 0.95rem;
   color: var(--ink-espresso);
 }
 
-.demo-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.benefit-list span {
+  margin-top: 2px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--ink-umber);
 }
 
-.demo-creds {
-  font-size: 0.8rem;
-  color: var(--ink-umber);
-  line-height: 1.55;
+.auth-switch.auth-guest {
+  padding-top: 0;
+  border-top: 0;
 }
 
 .auth-panel {
@@ -364,6 +375,7 @@ async function submitLogin() {
 
 .auth-switch a {
   font-weight: 600;
+  white-space: nowrap;
 }
 
 @media (max-width: 820px) {

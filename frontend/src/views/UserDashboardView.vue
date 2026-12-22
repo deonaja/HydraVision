@@ -25,10 +25,9 @@ const recentFour = computed(() => myHistory.value.slice(0, 4))
     <div class="dash-page">
       <header class="page-head">
         <div>
-          <h1>Halo, {{ currentUser?.name }}</h1>
+          <h1>Selamat datang, {{ currentUser?.name }}</h1>
           <p class="page-sub">
-            Pantau kondisi hidrasi kulit Anda secara rutin dan simpan setiap hasil dalam satu
-            tempat.
+            Pantau kondisi hidrasi kulit Anda secara berkala.
           </p>
         </div>
         <RouterLink to="/classify" class="btn btn-primary btn-lg">
@@ -41,14 +40,14 @@ const recentFour = computed(() => myHistory.value.slice(0, 4))
       <section class="vanity-tray dash-tray">
         <div class="vanity-tray-well tray-left">
           <div class="tray-prompt">
-            <h2>Siap mengecek kulit hari ini?</h2>
+            <h2>Periksa Kondisi Kulit Hari Ini</h2>
             <p>
-              Unggah foto kulit tanpa filter dengan cahaya cukup (JPG, JPEG, atau PNG maks 5 MB)
-              untuk melihat status hidrasi terbaru.
+              Unggah foto kulit dari mikroskop digital (JPG, JPEG, atau PNG, maks 5
+              MB).
             </p>
             <div class="tray-actions">
-              <RouterLink to="/classify" class="btn btn-primary">Mulai Klasifikasi</RouterLink>
-              <RouterLink to="/history" class="btn btn-ceramic">Lihat Semua Riwayat</RouterLink>
+              <RouterLink to="/classify" class="btn btn-primary">Mulai Cek Kulit</RouterLink>
+              <RouterLink to="/history" class="btn btn-ceramic">Lihat Riwayat</RouterLink>
             </div>
           </div>
         </div>
@@ -76,16 +75,15 @@ const recentFour = computed(() => myHistory.value.slice(0, 4))
             </p>
 
             <RouterLink :to="`/history/${latestCheck.id}`" class="dish-link">
-              <span>Buka detail & saran perawatan</span>
+              <span>Lihat detail & saran perawatan</span>
               <HvIcon name="arrow-right" :size="16" />
             </RouterLink>
           </article>
 
           <article v-else class="ceramic-dish dish-empty">
-            <h3>Belum ada riwayat pengecekan</h3>
+            <h3>Belum ada hasil</h3>
             <p>
-              Unggah foto kulit pertama Anda untuk memperoleh hasil klasifikasi dan rekomendasi
-              perawatan harian.
+              Unggah foto pertama Anda untuk melihat kondisi kulit dan saran perawatan.
             </p>
           </article>
         </div>
@@ -98,15 +96,15 @@ const recentFour = computed(() => myHistory.value.slice(0, 4))
           <strong class="summary-value tabular">{{ myHistory.length }}</strong>
         </div>
         <div class="summary-cell">
-          <span class="summary-label">Status Terhidrasi</span>
+          <span class="summary-label">Hasil Terhidrasi</span>
           <strong class="summary-value tabular is-indigo">{{ hydratedCount }}</strong>
         </div>
         <div class="summary-cell">
-          <span class="summary-label">Status Kering</span>
+          <span class="summary-label">Hasil Kering</span>
           <strong class="summary-value tabular is-clay">{{ dryCount }}</strong>
         </div>
         <div class="summary-cell">
-          <span class="summary-label">Akun Aktif</span>
+          <span class="summary-label">Akun</span>
           <strong class="summary-email">{{ currentUser?.email }}</strong>
         </div>
       </section>
@@ -115,7 +113,7 @@ const recentFour = computed(() => myHistory.value.slice(0, 4))
       <section class="recent-section">
         <div class="section-row">
           <h2>Riwayat Terbaru</h2>
-          <RouterLink to="/history" class="view-all">Kelola semua riwayat</RouterLink>
+          <RouterLink to="/history" class="view-all">Lihat semua</RouterLink>
         </div>
 
         <div v-if="recentFour.length > 0" class="recent-grid">
@@ -142,7 +140,7 @@ const recentFour = computed(() => myHistory.value.slice(0, 4))
         </div>
 
         <div v-else class="empty-block ceramic-panel">
-          <p>Belum ada hasil tersimpan. Mulai pemeriksaan pertama dari tombol Cek Kondisi Kulit.</p>
+          <p>Belum ada riwayat. Silakan mulai pengecekan pertama Anda.</p>
           <RouterLink to="/classify" class="btn btn-primary btn-sm">Mulai Sekarang</RouterLink>
         </div>
       </section>

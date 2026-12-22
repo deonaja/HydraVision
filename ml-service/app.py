@@ -1,13 +1,14 @@
 import io
 import os
-import torch
 import timm
+import torch
+import torch.nn as nn
 from torchvision import transforms
 from PIL import Image
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
-app = FastAPI(title="HydraVision ML Service - MobileNetV4")
+app = FastAPI(title="HydraVision ML Service - DenseNet-121")
 
 app.add_middleware(
     CORSMiddleware,
@@ -18,10 +19,28 @@ app.add_middleware(
 )
 
 DEVICE = torch.device("cpu")
-MODEL_PATH = os.path.join(os.path.dirname(__file__), "models", "mobilenetv4.pth")
-CLASS_NAMES = ["Kering", "Terhidrasi"]
+MODEL_PATH = os.path.join(os.path.dirname(__file__), "models", "hydravision_densenet121.pth")
+CLASS_NAMES = ["Kering", "Terhidrasi"]  # 0 = Dry, 1 = Hydrated (urutan saat pelatihan)
 
-# Transform standard 224x224 ImageNet normalization
+
+class HydraNet(nn.Module):
+    """DenseNet-121 dengan lapisan klasifikasi khusus HydraVision."""
+
+    def __init__(self):
+        super().__init__()
+        self.backbone = timm.create_model("densenet121", pretrained=False, num_classes=0)
+        self.dense = nn.Linear(self.backbone.num_features, 256)
+        self.dropout = nn.Dropout(0.5)
+        self.classifier = nn.Linear(256, len(CLASS_NAMES))
+
+    def forward(self, x):
+        x = self.backbone(x)
+        x = torch.relu(self.dense(x))
+        x = self.dropout(x)
+        return self.classifier(x)
+
+
+# Foto langsung diubah ke 224x224 (tanpa menjaga rasio), sama seperti saat pelatihan
 transform = transforms.Compose([
     transforms.Resize((224, 224)),
     transforms.ToTensor(),
@@ -32,24 +51,25 @@ transform = transforms.Compose([
 ])
 
 # Initialize model
-print(f"[ml-service] Loading MobileNetV4 model from {MODEL_PATH}...")
-model = timm.create_model("mobilenetv4_conv_small.e1200_r224_in1k", num_classes=2, pretrained=False)
+print(f"[ml-service] Loading DenseNet-121 model from {MODEL_PATH}...")
+model = HydraNet()
 
-if os.path.exists(MODEL_PATH):
-    checkpoint = torch.load(MODEL_PATH, map_location=DEVICE, weights_only=False)
-    state_dict = checkpoint.get("state_dict", checkpoint)
-    model.load_state_dict(state_dict, strict=True)
-    model.to(DEVICE)
-    model.eval()
-    print("[ml-service] MobileNetV4 weights successfully loaded and model set to eval mode!")
-else:
-    print(f"[ml-service] WARNING: Model file not found at {MODEL_PATH}")
+# Tanpa bobot, model hanya akan menebak acak. Lebih baik service gagal start.
+if not os.path.exists(MODEL_PATH):
+    raise RuntimeError(f"[ml-service] File model tidak ditemukan: {MODEL_PATH}")
+
+# weights_only=True: hanya membaca bobot, kode di dalam file tidak ikut dijalankan
+state_dict = torch.load(MODEL_PATH, map_location=DEVICE, weights_only=True)
+model.load_state_dict(state_dict, strict=True)
+model.to(DEVICE)
+model.eval()
+print("[ml-service] DenseNet-121 weights successfully loaded and model set to eval mode!")
 
 @app.get("/health")
 def health_check():
     return {
         "status": "ok",
-        "model": "mobilenetv4_conv_small",
+        "model": "densenet121",
         "device": str(DEVICE),
         "classes": CLASS_NAMES
     }
@@ -59,9 +79,13 @@ async def predict(file: UploadFile = File(...)):
     try:
         contents = await file.read()
         if not contents:
-            raise HTTPException(status_code=400, detail="File kosong.")
+            raise HTTPException(status_code=422, detail="File kosong.")
 
-        image = Image.open(io.BytesIO(contents)).convert("RGB")
+        try:
+            image = Image.open(io.BytesIO(contents)).convert("RGB")
+        except Exception:
+            raise HTTPException(status_code=422, detail="Foto tidak dapat dibaca atau rusak.")
+
         tensor = transform(image).unsqueeze(0).to(DEVICE)
 
         with torch.no_grad():
@@ -81,7 +105,9 @@ async def predict(file: UploadFile = File(...)):
             "label": label,
             "confidence": confidence,
             "probabilities": prob_dict,
-            "model_version": "MobileNetV4 Conv Small"
+            "model_version": "DenseNet-121"
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Gagal melakukan klasifikasi: {str(e)}")

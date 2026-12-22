@@ -1,47 +1,24 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
-import {
-  requestPasswordReset,
-  completePasswordReset,
-  hasAutoResetToken,
-} from '@/services/authStore'
+import { requestPasswordReset } from '@/services/authStore'
 import HvIcon from '@/components/HvIcon.vue'
 
-const router = useRouter()
-
-type Step = 'request' | 'sent' | 'reset'
-const step = ref<Step>('request')
 const email = ref('')
-const sentEmail = ref('')
-const resetToken = ref('')
-const newPassword = ref('')
-const confirmPassword = ref('')
+const sentEmail = ref<string | null>(null)
 const errorMessage = ref<string | null>(null)
+const loading = ref(false)
 
 async function handleRequest() {
   errorMessage.value = null
-  const result = await requestPasswordReset(email.value)
+  loading.value = true
+  const target = email.value.trim()
+  const result = await requestPasswordReset(target)
+  loading.value = false
   if (!result.ok) {
     errorMessage.value = result.error
     return
   }
-  sentEmail.value = result.email
-  step.value = 'sent'
-}
-
-async function handleResetPassword() {
-  errorMessage.value = null
-  if (newPassword.value !== confirmPassword.value) {
-    errorMessage.value = 'Konfirmasi password baru tidak sama.'
-    return
-  }
-  const result = await completePasswordReset(newPassword.value, resetToken.value)
-  if (!result.ok) {
-    errorMessage.value = result.error
-    return
-  }
-  router.push('/login')
+  sentEmail.value = target
 }
 </script>
 
@@ -62,11 +39,10 @@ async function handleResetPassword() {
 
     <main class="auth-stage">
       <section class="reset-panel ceramic-panel">
-        <template v-if="step === 'request'">
+        <template v-if="!sentEmail">
           <h1>Reset Password</h1>
           <p class="auth-sub">
-            Masukkan email akun HydraVision yang terdaftar. Kami akan mengirimkan tautan untuk
-            membuat password baru.
+            Masukkan email akun Anda. Kami akan mengirimkan tautan untuk membuat password baru.
           </p>
 
           <div v-if="errorMessage" class="notice notice-error" role="alert">
@@ -82,98 +58,35 @@ async function handleResetPassword() {
                 v-model="email"
                 type="email"
                 class="field-input"
-                placeholder="nadia@hydravision.demo"
+                autocomplete="email"
+                placeholder="nama@contoh.com"
                 required
               />
             </div>
-            <button type="submit" class="btn btn-primary btn-lg submit-btn">
-              Kirim Tautan Reset
+            <button type="submit" class="btn btn-primary btn-lg submit-btn" :disabled="loading">
+              {{ loading ? 'Mengirim...' : 'Kirim Tautan Reset' }}
             </button>
           </form>
         </template>
 
-        <template v-else-if="step === 'sent'">
-          <h1>Tautan Reset Terkirim</h1>
+        <template v-else>
+          <h1>Periksa Email Anda</h1>
           <p class="auth-sub">
-            Tautan pengaturan ulang password telah dikirim ke
-            <strong>{{ sentEmail }}</strong>.
+            Jika <strong>{{ sentEmail }}</strong> terdaftar, tautan untuk membuat password baru telah
+            dikirim ke alamat tersebut.
           </p>
 
           <div class="notice notice-info">
             <HvIcon name="mail" :size="18" />
-            <div>
-              <strong>Token Reset Aktif:</strong>
-              {{
-                hasAutoResetToken
-                  ? 'Backend telah menerbitkan token reset untuk sesi lokal ini. Klik tombol di bawah untuk langsung membuat password baru.'
-                  : 'Periksa email Anda untuk mendapatkan token reset, lalu lanjutkan ke halaman pengaturan password baru.'
-              }}
-            </div>
+            <span>
+              Tautan berlaku selama 60 menit. Jika email belum diterima, periksa folder spam atau
+              kirim ulang setelah satu menit.
+            </span>
           </div>
 
-          <div class="sent-actions">
-            <button type="button" class="btn btn-primary btn-lg" @click="step = 'reset'">
-              Lanjut Atur Password Baru
-            </button>
-            <button type="button" class="btn btn-ceramic" @click="step = 'request'">
-              Ganti Email
-            </button>
-          </div>
-        </template>
-
-        <template v-else>
-          <h1>Buat Password Baru</h1>
-          <p class="auth-sub">
-            Atur password baru untuk akun <strong>{{ sentEmail }}</strong>. Setelah tersimpan, Anda
-            akan diarahkan kembali ke halaman login.
-          </p>
-
-          <div v-if="errorMessage" class="notice notice-error" role="alert">
-            <HvIcon name="alert" :size="18" />
-            <span>{{ errorMessage }}</span>
-          </div>
-
-          <form class="auth-form" novalidate @submit.prevent="handleResetPassword">
-            <div v-if="!hasAutoResetToken" class="field">
-              <label for="reset-token" class="field-label">Token Reset</label>
-              <input
-                id="reset-token"
-                v-model="resetToken"
-                type="text"
-                class="field-input"
-                placeholder="Masukkan token reset dari email"
-                required
-              />
-            </div>
-
-            <div class="field">
-              <label for="new-pw" class="field-label">Password Baru</label>
-              <input
-                id="new-pw"
-                v-model="newPassword"
-                type="password"
-                class="field-input"
-                placeholder="Minimal 8 karakter"
-                required
-              />
-            </div>
-
-            <div class="field">
-              <label for="confirm-new-pw" class="field-label">Konfirmasi Password Baru</label>
-              <input
-                id="confirm-new-pw"
-                v-model="confirmPassword"
-                type="password"
-                class="field-input"
-                placeholder="Ulangi password baru"
-                required
-              />
-            </div>
-
-            <button type="submit" class="btn btn-primary btn-lg submit-btn">
-              Simpan Password Baru
-            </button>
-          </form>
+          <button type="button" class="btn btn-ceramic" @click="sentEmail = null">
+            Kirim Ulang atau Ganti Email
+          </button>
         </template>
       </section>
     </main>
@@ -264,11 +177,5 @@ async function handleResetPassword() {
 
 .submit-btn {
   width: 100%;
-}
-
-.sent-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
 }
 </style>

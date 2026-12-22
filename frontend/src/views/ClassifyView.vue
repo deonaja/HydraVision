@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import {
   NON_MEDICAL_DISCLAIMER,
   PHOTO_GUIDELINES,
@@ -7,10 +7,15 @@ import {
   validateSkinImageFile,
 } from '@/services/mockStore'
 import { runClassification } from '@/services/dataStore'
-import { createSyntheticSamplePhoto, svgDataUrlToPng } from '@/services/sampleImages'
+import { isAuthenticated, setPostLoginDestination } from '@/services/authStore'
+import { loadSamplePhoto } from '@/services/sampleImages'
 import type { ClassificationRecord } from '@/types/hydravision'
 import AppShell from '@/components/AppShell.vue'
+import GuestShell from '@/components/GuestShell.vue'
 import HvIcon from '@/components/HvIcon.vue'
+
+// Tamu tetap bisa cek kulit, tapi tanpa menu akun dan tanpa riwayat
+const shell = computed(() => (isAuthenticated.value ? AppShell : GuestShell))
 
 type ViewStage = 'upload' | 'loading' | 'result'
 
@@ -19,11 +24,11 @@ const fileInputRef = ref<HTMLInputElement | null>(null)
 const isDragging = ref(false)
 const fileName = ref<string | null>(null)
 const previewDataUrl = ref<string | null>(null)
+// Foto sampel tidak pernah masuk riwayat, walaupun user sudah login
+const isSample = ref(false)
+const willSave = computed(() => isAuthenticated.value && !isSample.value)
 const errorMessage = ref<string | null>(null)
-const simulateFailure = ref(false)
-// FR-15 error-path toggle is a QA aid only; show it with VITE_SHOW_TEST_TOGGLES=true
-const showTestToggles = import.meta.env.VITE_SHOW_TEST_TOGGLES === 'true'
-const loadingStep = ref('Memvalidasi dimensi dan pencahayaan foto...')
+const loadingStep = ref('Menyiapkan foto...')
 const resultRecord = ref<ClassificationRecord | null>(null)
 
 // Camera device & capture state
@@ -37,7 +42,7 @@ let mediaStream: MediaStream | null = null
 async function startCamera() {
   errorMessage.value = null
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    errorMessage.value = 'Peramban Anda tidak mendukung akses kamera perangkat.'
+    errorMessage.value = 'Browser Anda tidak mendukung akses kamera.'
     return
   }
 
@@ -78,11 +83,11 @@ async function startCamera() {
   } catch (err: any) {
     isCameraActive.value = false
     if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-      errorMessage.value = 'Akses kamera tidak diizinkan. Mohon izinkan akses kamera pada peramban Anda.'
+      errorMessage.value = 'Akses kamera belum diizinkan. Silakan izinkan melalui pengaturan browser Anda.'
     } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
-      errorMessage.value = 'Perangkat kamera tidak ditemukan.'
+      errorMessage.value = 'Kamera tidak ditemukan.'
     } else {
-      errorMessage.value = `Gagal membuka kamera: ${err.message || 'Terjadi kesalahan sistem.'}`
+      errorMessage.value = `Kamera gagal dibuka: ${err.message || 'terjadi kesalahan.'}`
     }
   } finally {
     isCameraLoading.value = false
@@ -123,7 +128,7 @@ function capturePhoto() {
 
   const ctx = canvas.getContext('2d')
   if (!ctx) {
-    errorMessage.value = 'Gagal memproses gambar dari kamera.'
+    errorMessage.value = 'Foto dari kamera gagal diproses.'
     return
   }
 
@@ -133,6 +138,7 @@ function capturePhoto() {
   const timestamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
   fileName.value = `kamera-kulit-${timestamp}.jpg`
   previewDataUrl.value = dataUrl
+  isSample.value = false
 
   closeCamera()
 }
@@ -147,8 +153,19 @@ onMounted(() => {
     previewDataUrl.value = stagedLandingUpload.dataUrl
     stagedLandingUpload.fileName = null
     stagedLandingUpload.dataUrl = null
+    const shouldRun = stagedLandingUpload.autoRun && isAuthenticated.value
+    stagedLandingUpload.autoRun = false
+    if (shouldRun) processClassification()
   }
 })
+
+/** Simpan foto sementara di memori, supaya dianalisis ulang dan masuk riwayat setelah login. */
+function prepareSaveAfterLogin() {
+  stagedLandingUpload.fileName = fileName.value
+  stagedLandingUpload.dataUrl = previewDataUrl.value
+  stagedLandingUpload.autoRun = true
+  setPostLoginDestination('/classify')
+}
 
 function openPicker() {
   errorMessage.value = null
@@ -166,6 +183,7 @@ function handleFile(file: File) {
   reader.onload = () => {
     fileName.value = file.name
     previewDataUrl.value = typeof reader.result === 'string' ? reader.result : null
+    isSample.value = false
   }
   reader.readAsDataURL(file)
 }
@@ -186,39 +204,41 @@ function onDrop(event: DragEvent) {
 function clearPhoto() {
   fileName.value = null
   previewDataUrl.value = null
+  isSample.value = false
   errorMessage.value = null
   closeCamera()
 }
 
-async function loadDemoSample(variant: 'hydrated-1' | 'dry-1') {
+async function loadDemoSample(variant: 'hydrated' | 'dry') {
   errorMessage.value = null
   try {
-    // The backend only accepts PNG/JPEG, so the synthetic SVG sample is rasterized first
-    const pngDataUrl = await svgDataUrlToPng(createSyntheticSamplePhoto(variant))
-    fileName.value = variant === 'hydrated-1' ? 'sampel-kulit-terhidrasi.png' : 'sampel-kulit-kering.png'
-    previewDataUrl.value = pngDataUrl
+    const sampleName = variant === 'hydrated' ? 'sampel-terhidrasi.jpg' : 'sampel-kering.jpg'
+    const photo = await loadSamplePhoto(`/images/${sampleName}`)
+    fileName.value = sampleName
+    previewDataUrl.value = photo
+    isSample.value = true
   } catch {
-    errorMessage.value = 'Foto sampel gagal disiapkan. Silakan unggah foto kulit Anda sendiri.'
+    errorMessage.value = 'Sampel gagal dimuat. Silakan unggah foto Anda sendiri.'
   }
 }
 
 async function processClassification() {
   if (!previewDataUrl.value || !fileName.value) {
-    errorMessage.value = 'Pilih atau unggah foto kulit terlebih dahulu sebelum memulai klasifikasi.'
+    errorMessage.value = 'Silakan pilih foto kulit terlebih dahulu.'
     return
   }
   errorMessage.value = null
   stage.value = 'loading'
-  loadingStep.value = 'Menyesuaikan gambar ke format input model...'
+  loadingStep.value = 'Mengirim foto...'
 
   const timer = window.setTimeout(() => {
-    loadingStep.value = 'Menganalisis tekstur dan tingkat hidrasi kulit...'
+    loadingStep.value = 'Menganalisis kondisi kulit...'
   }, 650)
 
   const res = await runClassification({
     fileName: fileName.value,
     imageDataUrl: previewDataUrl.value,
-    simulateError: simulateFailure.value,
+    isSample: isSample.value,
   })
   window.clearTimeout(timer)
 
@@ -240,13 +260,13 @@ function resetForNewCheck() {
 </script>
 
 <template>
-  <AppShell>
+  <component :is="shell">
     <div class="classify-page">
       <header class="page-head">
         <div>
-          <h1>Klasifikasi Kondisi Kulit</h1>
+          <h1>Cek Kondisi Kulit</h1>
           <p class="page-sub">
-            Unggah satu foto kulit tanpa filter untuk mengetahui apakah kondisi kulit
+            Unggah satu foto kulit dari mikroskop digital untuk mengetahui apakah kulit Anda
             <strong>Terhidrasi</strong> atau <strong>Kering</strong>.
           </p>
         </div>
@@ -256,7 +276,7 @@ function resetForNewCheck() {
       <div v-if="errorMessage" class="notice notice-error" role="alert">
         <HvIcon name="alert" :size="19" />
         <div>
-          <strong>Gagal memproses foto.</strong>
+          <strong>Terjadi kesalahan.</strong>
           <p>{{ errorMessage }}</p>
         </div>
       </div>
@@ -282,36 +302,36 @@ function resetForNewCheck() {
           >
             <div class="drop-inner" @click="openPicker">
               <HvIcon name="upload" :size="28" class="drop-glyph" />
-              <h2>Pilih atau Ambil Foto Kulit</h2>
-              <p>Tarik foto ke area ini, unggah berkas (JPG/PNG maks 5 MB), atau gunakan kamera langsung.</p>
+              <h2>Pilih atau Ambil Foto Mikroskop</h2>
+              <p>Seret foto ke area ini, pilih file (JPG/PNG, maks. 5 MB), atau hubungkan mikroskop digital lalu buka kamera.</p>
               <div class="drop-actions-row">
                 <button type="button" class="btn btn-primary btn-lg" @click.stop="openPicker">
                   <HvIcon name="upload" :size="18" />
-                  <span>Pilih Berkas Foto</span>
+                  <span>Pilih Foto</span>
                 </button>
                 <button type="button" class="btn btn-clay btn-lg" @click.stop="startCamera">
                   <HvIcon name="camera" :size="18" />
-                  <span>Buka Kamera / Capture</span>
+                  <span>Buka Kamera</span>
                 </button>
               </div>
             </div>
 
             <div class="sample-bar">
-              <span>Ingin mencoba cepat tanpa unggah berkas?</span>
+              <span>Belum memiliki foto? Gunakan foto sampel:</span>
               <div class="sample-btns">
                 <button
                   type="button"
                   class="btn btn-ceramic btn-sm"
-                  @click="loadDemoSample('hydrated-1')"
+                  @click="loadDemoSample('hydrated')"
                 >
-                  Pakai Sampel Terhidrasi
+                  Sampel Terhidrasi
                 </button>
                 <button
                   type="button"
                   class="btn btn-ceramic btn-sm"
-                  @click="loadDemoSample('dry-1')"
+                  @click="loadDemoSample('dry')"
                 >
-                  Pakai Sampel Kering
+                  Sampel Kering
                 </button>
               </div>
             </div>
@@ -327,7 +347,7 @@ function resetForNewCheck() {
                 <div class="camera-select-wrap">
                   <label for="camera-select" class="camera-select-label">
                     <HvIcon name="camera" :size="16" />
-                    <span>Pilihan Kamera:</span>
+                    <span>Pilih mikroskop digital:</span>
                   </label>
                   <select
                     id="camera-select"
@@ -363,11 +383,11 @@ function resetForNewCheck() {
                   <div class="target-bracket target-tr"></div>
                   <div class="target-bracket target-bl"></div>
                   <div class="target-bracket target-br"></div>
-                  <span class="target-hint">Posisikan area kulit di dalam kotak fokus</span>
+                  <span class="target-hint">Arahkan area kulit ke dalam kotak</span>
                 </div>
                 <div v-if="isCameraLoading" class="camera-loader">
                   <HvIcon name="refresh" :size="24" class="spin-icon" />
-                  <span>Mengakses kamera perangkat...</span>
+                  <span>Membuka kamera...</span>
                 </div>
               </div>
 
@@ -379,7 +399,7 @@ function resetForNewCheck() {
                   @click="capturePhoto"
                 >
                   <HvIcon name="camera" :size="19" />
-                  <span>Ambil Foto Kulit (Capture)</span>
+                  <span>Ambil Foto</span>
                 </button>
               </div>
             </div>
@@ -395,17 +415,17 @@ function resetForNewCheck() {
               <div class="preview-meta">
                 <div>
                   <strong class="file-name">{{ fileName }}</strong>
-                  <p class="file-hint">Periksa kejelasan fokus dan pencahayaan sebelum diproses.</p>
+                  <p class="file-hint">Pastikan foto terlihat jelas dan memiliki pencahayaan yang cukup.</p>
                 </div>
 
                 <div class="preview-actions">
                   <button type="button" class="btn btn-ceramic" @click="openPicker">
                     <HvIcon name="upload" :size="16" />
-                    <span>Ganti Berkas</span>
+                    <span>Ganti Foto</span>
                   </button>
                   <button type="button" class="btn btn-clay" @click="startCamera">
                     <HvIcon name="camera" :size="16" />
-                    <span>Ambil Ulang via Kamera</span>
+                    <span>Foto Ulang</span>
                   </button>
                   <button type="button" class="btn btn-danger" @click="clearPhoto">
                     <HvIcon name="trash" :size="16" />
@@ -413,18 +433,13 @@ function resetForNewCheck() {
                   </button>
                 </div>
 
-                <label v-if="showTestToggles" class="sim-error-toggle">
-                  <input v-model="simulateFailure" type="checkbox" />
-                  <span>Simulasikan error klasifikasi (untuk uji FR-15)</span>
-                </label>
-
                 <button
                   type="button"
                   class="btn btn-primary btn-lg process-btn"
                   @click="processClassification"
                 >
                   <HvIcon name="scan" :size="18" />
-                  <span>Proses Klasifikasi Sekarang</span>
+                  <span>Mulai Analisis</span>
                 </button>
               </div>
             </div>
@@ -433,14 +448,14 @@ function resetForNewCheck() {
 
         <!-- FR-12: Panduan Foto always visible alongside upload -->
         <aside class="ceramic-panel guide-panel">
-          <h2>Panduan Pengambilan Foto</h2>
+          <h2>Panduan Foto</h2>
           <p class="guide-intro">
-            Pastikan foto memenuhi tiga kriteria berikut agar pembacaan kondisi kulit lebih akurat:
+            Agar hasil lebih akurat, perhatikan empat hal berikut:
           </p>
           <ul class="guide-list">
             <li v-for="item in PHOTO_GUIDELINES" :key="item.id">
               <HvIcon
-                :name="item.id === 'light' ? 'sun' : item.id === 'clear' ? 'focus' : 'ban'"
+                :name="item.icon"
                 :size="18"
                 class="guide-glyph"
               />
@@ -461,12 +476,18 @@ function resetForNewCheck() {
           <img v-if="previewDataUrl" :src="previewDataUrl" alt="Foto sedang diproses" />
         </div>
         <div class="loading-copy">
-          <h2>Sedang Mengklasifikasikan Kondisi Kulit</h2>
+          <h2>Sedang Menganalisis Kulit Anda</h2>
           <p>{{ loadingStep }}</p>
           <div class="loading-bar" aria-hidden="true">
             <div class="loading-bar-fill"></div>
           </div>
-          <p class="loading-sub">Mohon tunggu sebentar, hasil akan otomatis disimpan ke riwayat Anda.</p>
+          <p class="loading-sub">
+            {{
+              willSave
+                ? 'Mohon tunggu sebentar. Hasil akan tersimpan otomatis di riwayat.'
+                : 'Mohon tunggu sebentar.'
+            }}
+          </p>
         </div>
       </section>
 
@@ -476,7 +497,7 @@ function resetForNewCheck() {
           <div class="vanity-tray-well result-photo-well">
             <img
               :src="resultRecord.imageDataUrl"
-              :alt="`Foto hasil klasifikasi ${resultRecord.label}`"
+              :alt="`Foto hasil analisis ${resultRecord.label}`"
               class="result-photo"
             />
           </div>
@@ -493,11 +514,12 @@ function resetForNewCheck() {
                   "
                 >
                   <HvIcon name="droplet" :size="14" />
-                  <span>Hasil Klasifikasi</span>
+                  <span>Hasil Analisis</span>
                 </span>
-                <span class="badge badge-active">
+                <span v-if="isSample" class="badge badge-neutral">Foto Sampel</span>
+                <span v-else-if="isAuthenticated" class="badge badge-active">
                   <HvIcon name="check-circle" :size="14" />
-                  <span>Tersimpan Otomatis</span>
+                  <span>Sudah Tersimpan</span>
                 </span>
               </div>
 
@@ -505,7 +527,7 @@ function resetForNewCheck() {
 
               <div class="confidence-block">
                 <div class="confidence-row">
-                  <span>Tingkat Keyakinan Model</span>
+                  <span>Tingkat Keyakinan AI</span>
                   <strong class="tabular">{{ resultRecord.confidence }}%</strong>
                 </div>
                 <div
@@ -524,11 +546,20 @@ function resetForNewCheck() {
               </div>
 
               <div class="result-actions">
-                <button type="button" class="btn btn-primary" @click="resetForNewCheck">
+                <button
+                  v-if="!isSample"
+                  type="button"
+                  class="btn btn-primary"
+                  @click="resetForNewCheck"
+                >
                   <HvIcon name="refresh" :size="16" />
                   <span>Cek Foto Lain</span>
                 </button>
-                <RouterLink :to="`/history/${resultRecord.id}`" class="btn btn-ceramic">
+                <RouterLink
+                  v-if="willSave"
+                  :to="`/history/${resultRecord.id}`"
+                  class="btn btn-ceramic"
+                >
                   Lihat di Riwayat
                 </RouterLink>
               </div>
@@ -536,9 +567,38 @@ function resetForNewCheck() {
           </div>
         </div>
 
+        <!-- Foto sampel: cuma contoh, tidak disimpan -->
+        <div v-if="isSample" class="ceramic-panel guest-save">
+          <div>
+            <h2>Hasil Analisis Foto Sampel</h2>
+            <p>Hasil ini hanya merupakan contoh dan tidak disimpan ke riwayat.</p>
+          </div>
+          <div class="guest-save-actions">
+            <button type="button" class="btn btn-primary" @click="resetForNewCheck">
+              Cek Kulit Anda
+            </button>
+          </div>
+        </div>
+
+        <!-- Tamu: hasil belum tersimpan, ajak login -->
+        <div v-else-if="!isAuthenticated" class="ceramic-panel guest-save">
+          <div>
+            <h2>Hasil ini belum tersimpan</h2>
+            <p>Silakan login untuk menyimpan hasil dan memantau kondisi kulit Anda.</p>
+          </div>
+          <div class="guest-save-actions">
+            <RouterLink to="/login" class="btn btn-primary" @click="prepareSaveAfterLogin">
+              Login & Simpan
+            </RouterLink>
+            <RouterLink to="/register" class="btn btn-ceramic" @click="prepareSaveAfterLogin">
+              Daftar Akun
+            </RouterLink>
+          </div>
+        </div>
+
         <!-- FR-18: Care recommendations synced with Admin -->
         <div class="ceramic-panel care-panel">
-          <h2>Saran Perawatan Umum untuk Kulit {{ resultRecord.label }}</h2>
+          <h2>Saran Perawatan untuk Kulit {{ resultRecord.label }}</h2>
           <ul class="care-list">
             <li v-for="(rec, idx) in resultRecord.recommendationsSnapshot" :key="idx">
               <h3>{{ rec.title }}</h3>
@@ -551,16 +611,40 @@ function resetForNewCheck() {
         <div class="notice notice-disclaimer" role="note">
           <HvIcon name="info" :size="19" />
           <div>
-            <strong>Disclaimer Non-Medis:</strong>
+            <strong>Disclaimer:</strong>
             {{ NON_MEDICAL_DISCLAIMER }}
           </div>
         </div>
       </section>
     </div>
-  </AppShell>
+  </component>
 </template>
 
 <style scoped>
+.guest-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding: 20px 24px;
+}
+
+.guest-save h2 {
+  font-size: 1.15rem;
+  margin-bottom: 4px;
+}
+
+.guest-save p {
+  color: var(--ink-umber);
+}
+
+.guest-save-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .classify-page {
   min-width: 0;
   display: flex;
@@ -898,15 +982,6 @@ function resetForNewCheck() {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-}
-
-.sim-error-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.84rem;
-  color: var(--ink-umber);
-  cursor: pointer;
 }
 
 .process-btn {

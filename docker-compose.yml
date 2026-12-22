@@ -29,6 +29,15 @@ services:
     volumes:
       - ./ml-service:/app
 
+  # Kotak email untuk development. Buka http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: hydravision-mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+
   backend:
     build:
       context: ./backend
@@ -40,11 +49,22 @@ services:
         condition: service_healthy
       ml-service:
         condition: service_started
+      mailpit:
+        condition: service_started
     environment:
       APP_ENV: local
       APP_DEBUG: "true"
       APP_URL: http://localhost:8000
       ML_SERVICE_URL: http://ml-service:5000
+      APP_NAME: HydraVision
+      APP_LOCALE: id
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      MAIL_MAILER: smtp
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-noreply@hydravision.test}
       DB_CONNECTION: mysql
       DB_HOST: db
       DB_PORT: 3306

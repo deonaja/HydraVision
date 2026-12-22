@@ -94,20 +94,19 @@ onMounted(loadRecommendations)
     <div class="recs-page">
       <header class="page-head">
         <div>
-          <h1>Kelola Konten Rekomendasi</h1>
+          <h1>Kelola Rekomendasi</h1>
           <p class="page-sub">
-            Tambah atau ubah saran perawatan umum untuk kelas <strong>Terhidrasi</strong> dan
-            <strong>Kering</strong>. Saran yang tersimpan langsung tampil pada halaman hasil
-            klasifikasi.
+            Tambah atau ubah saran perawatan untuk kulit <strong>Terhidrasi</strong> dan
+            <strong>Kering</strong>. Perubahan berlaku untuk pengecekan berikutnya.
           </p>
         </div>
-        <RouterLink to="/classify" class="btn btn-ceramic">Uji Tampilan di Cek Kulit</RouterLink>
+        <RouterLink to="/classify" class="btn btn-ceramic">Coba di Cek Kulit</RouterLink>
       </header>
 
       <div class="recs-grid">
         <!-- List of recommendations by skin class -->
         <section class="recs-list-col">
-          <div class="class-tabs" role="tablist" aria-label="Pilih kelas kondisi kulit">
+          <div class="class-tabs" role="tablist" aria-label="Pilih kondisi kulit">
             <button
               type="button"
               role="tab"
@@ -171,15 +170,15 @@ onMounted(loadRecommendations)
           </div>
 
           <div v-else class="ceramic-panel empty-recs">
-            <p>Belum ada saran perawatan untuk kelas {{ activeClass }}. Tambahkan melalui formulir di samping.</p>
+            <p>Belum ada rekomendasi untuk kulit {{ activeClass }}. Silakan tambahkan melalui form yang tersedia.</p>
           </div>
         </section>
 
         <!-- Add / Edit Form -->
         <aside class="ceramic-panel editor-panel">
-          <h2>{{ editingId ? 'Ubah Saran Perawatan' : 'Tambah Saran Perawatan' }}</h2>
+          <h2>{{ editingId ? 'Ubah Rekomendasi' : 'Tambah Rekomendasi' }}</h2>
           <p class="editor-sub">
-            Pastikan bahasa jelas, praktis, dan bersifat edukasi perawatan umum (bukan resep medis).
+            Tuliskan saran yang singkat dan mudah diterapkan. Hindari resep atau anjuran medis.
           </p>
 
           <div v-if="formError" class="notice notice-error" role="alert">
@@ -189,7 +188,7 @@ onMounted(loadRecommendations)
 
           <form class="editor-form" novalidate @submit.prevent="submitForm">
             <div class="field">
-              <label for="rec-class" class="field-label">Kelas Kondisi Kulit</label>
+              <label for="rec-class" class="field-label">Kondisi Kulit</label>
               <select id="rec-class" v-model="formSkinLabel" class="field-select">
                 <option value="Terhidrasi">Terhidrasi</option>
                 <option value="Kering">Kering</option>
@@ -197,24 +196,24 @@ onMounted(loadRecommendations)
             </div>
 
             <div class="field">
-              <label for="rec-title" class="field-label">Judul Saran</label>
+              <label for="rec-title" class="field-label">Judul</label>
               <input
                 id="rec-title"
                 v-model="formTitle"
                 type="text"
                 class="field-input"
-                placeholder="Contoh: Gunakan pelembap berbahan ceramide"
+                placeholder="Contoh: Gunakan pelembap dengan ceramide"
                 required
               />
             </div>
 
             <div class="field">
-              <label for="rec-body" class="field-label">Deskripsi Saran Perawatan</label>
+              <label for="rec-body" class="field-label">Isi Rekomendasi</label>
               <textarea
                 id="rec-body"
                 v-model="formBody"
                 class="field-textarea"
-                placeholder="Tuliskan langkah perawatan singkat dan mudah dipahami pengguna..."
+                placeholder="Tuliskan saran perawatan..."
                 required
               ></textarea>
             </div>
@@ -222,10 +221,10 @@ onMounted(loadRecommendations)
             <div class="editor-actions">
               <button type="submit" class="btn btn-primary">
                 <HvIcon :name="editingId ? 'check-circle' : 'plus'" :size="17" />
-                <span>{{ editingId ? 'Simpan Perubahan' : 'Tambahkan Rekomendasi' }}</span>
+                <span>{{ editingId ? 'Simpan Perubahan' : 'Tambah Rekomendasi' }}</span>
               </button>
               <button v-if="editingId" type="button" class="btn btn-ceramic" @click="cancelEdit">
-                Batal Ubah
+                Batal
               </button>
             </div>
           </form>
@@ -234,8 +233,8 @@ onMounted(loadRecommendations)
 
       <ConfirmDialog
         :open="deleteTarget !== null"
-        title="Hapus saran perawatan ini?"
-        :message="`Saran '${deleteTarget?.title ?? ''}' tidak lagi ditampilkan pada hasil klasifikasi kulit ${deleteTarget?.skinLabel ?? ''}.`"
+        title="Hapus rekomendasi ini?"
+        :message="`Rekomendasi '${deleteTarget?.title ?? ''}' tidak akan ditampilkan lagi pada hasil pengecekan kulit ${deleteTarget?.skinLabel ?? ''} berikutnya.`"
         confirm-label="Ya, Hapus"
         tone="danger"
         @confirm="confirmDelete"

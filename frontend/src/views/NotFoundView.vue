@@ -26,7 +26,7 @@ const primaryDestination = computed(() => {
     return { to: '/', label: 'Kembali ke Beranda', icon: 'home' as const }
   }
   if (isAdmin.value) {
-    return { to: '/admin', label: 'Ke Ringkasan Admin', icon: 'home' as const }
+    return { to: '/admin', label: 'Ke Dashboard Admin', icon: 'home' as const }
   }
   return { to: '/dashboard', label: 'Ke Dashboard', icon: 'home' as const }
 })
@@ -37,19 +37,19 @@ const quickLinks = computed<QuickLink[]>(() => {
       {
         to: '/',
         label: 'Beranda HydraVision',
-        detail: 'Lihat cara kerja analisis hidrasi kulit dan contoh hasil.',
+        detail: 'Lihat cara kerja HydraVision dan contoh hasil analisis.',
         icon: 'home',
       },
       {
         to: '/login',
         label: 'Masuk ke Akun',
-        detail: 'Buka dashboard pribadi, cek kulit, dan riwayat tersimpan.',
+        detail: 'Buka dashboard, cek kulit, dan lihat riwayat.',
         icon: 'lock',
       },
       {
         to: '/register',
         label: 'Daftar Akun Baru',
-        detail: 'Buat akun untuk mulai mengecek hidrasi kulit secara rutin.',
+        detail: 'Buat akun untuk menyimpan riwayat pengecekan.',
         icon: 'plus',
       },
     ]
@@ -59,26 +59,26 @@ const quickLinks = computed<QuickLink[]>(() => {
     return [
       {
         to: '/admin',
-        label: 'Ringkasan Panel Admin',
-        detail: 'Pantau jumlah pengguna aktif, hasil scan, dan status sistem.',
+        label: 'Dashboard Admin',
+        detail: 'Lihat jumlah user dan total pengecekan.',
         icon: 'home',
       },
       {
         to: '/admin/users',
-        label: 'Kelola Akun User',
-        detail: 'Tinjau daftar pengguna, ubah status aktif, atau hapus akun.',
+        label: 'Kelola User',
+        detail: 'Lihat daftar user, ubah status, atau hapus akun.',
         icon: 'users',
       },
       {
         to: '/admin/recommendations',
         label: 'Kelola Rekomendasi',
-        detail: 'Perbarui saran perawatan untuk kondisi Terhidrasi dan Kering.',
+        detail: 'Ubah saran perawatan untuk kulit Terhidrasi dan Kering.',
         icon: 'book-care',
       },
       {
         to: '/classify',
-        label: 'Uji Klasifikasi Kulit',
-        detail: 'Unggah foto atau ambil gambar langsung dari kamera.',
+        label: 'Cek Kulit',
+        detail: 'Unggah atau ambil foto dari mikroskop digital.',
         icon: 'scan',
       },
     ]
@@ -87,26 +87,26 @@ const quickLinks = computed<QuickLink[]>(() => {
   return [
     {
       to: '/dashboard',
-      label: 'Dashboard Pribadi',
-      detail: 'Lihat ringkasan pengecekan terakhir dan tren hidrasi Anda.',
+      label: 'Dashboard',
+      detail: 'Lihat hasil pengecekan terakhir Anda.',
       icon: 'home',
     },
     {
       to: '/classify',
       label: 'Cek Kondisi Kulit',
-      detail: 'Unggah foto kulit atau gunakan kamera untuk analisis baru.',
+      detail: 'Unggah atau ambil foto dari mikroskop digital.',
       icon: 'scan',
     },
     {
       to: '/history',
-      label: 'Riwayat Klasifikasi',
-      detail: 'Bandingkan catatan sebelumnya beserta saran perawatannya.',
+      label: 'Riwayat Pengecekan',
+      detail: 'Lihat hasil sebelumnya dan saran perawatannya.',
       icon: 'history',
     },
     {
       to: '/profile',
       label: 'Profil Akun',
-      detail: 'Kelola nama tampilan dan pengaturan keamanan password.',
+      detail: 'Ubah nama atau password.',
       icon: 'user',
     },
   ]
@@ -137,13 +137,13 @@ async function copyRequestedPath() {
       document.body.removeChild(ta)
     }
     copied.value = true
-    pushToast('Alamat halaman disalin ke papan klip.', 'info')
+    pushToast('Alamat halaman berhasil disalin.', 'info')
     if (copyTimer) window.clearTimeout(copyTimer)
     copyTimer = window.setTimeout(() => {
       copied.value = false
     }, 2200)
   } catch {
-    pushToast('Tidak dapat menyalin alamat secara otomatis.', 'error')
+    pushToast('Alamat gagal disalin.', 'error')
   }
 }
 
@@ -166,7 +166,7 @@ onBeforeUnmount(() => {
           <div class="nf-empty-slot">
             <HvIcon name="compass" :size="26" class="nf-compass" />
             <p class="nf-code tabular" aria-hidden="true">404</p>
-            <p class="nf-slot-note">Kompartemen alamat ini kosong.</p>
+            <p class="nf-slot-note">Halaman ini tidak tersedia.</p>
           </div>
         </div>
 
@@ -175,20 +175,20 @@ onBeforeUnmount(() => {
             <div class="nf-dish-head">
               <h1 id="nf-heading-auth">Halaman tidak ditemukan</h1>
               <p class="nf-lead">
-                Alamat yang Anda tuju tidak tersedia di HydraVision atau sudah dipindahkan. Sesi
-                akun Anda tetap aman dan aktif—silakan lanjutkan ke halaman di bawah.
+                Halaman yang Anda cari tidak tersedia atau telah dipindahkan. Silakan pilih halaman
+                lain di bawah ini.
               </p>
             </div>
 
             <div class="nf-path-row">
               <div class="nf-path-meta">
-                <span class="nf-path-label">Alamat yang diminta</span>
+                <span class="nf-path-label">Alamat yang dibuka</span>
                 <code class="nf-path-value">{{ requestedPath }}</code>
               </div>
               <button
                 type="button"
                 class="btn btn-ceramic btn-sm nf-copy-btn"
-                :aria-label="copied ? 'Alamat sudah disalin' : 'Salin alamat yang diminta'"
+                :aria-label="copied ? 'Alamat sudah disalin' : 'Salin alamat'"
                 @click="copyRequestedPath"
               >
                 <HvIcon :name="copied ? 'check-circle' : 'copy'" :size="15" />
@@ -210,10 +210,10 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <nav class="ceramic-panel nf-directory" aria-label="Jalur cepat halaman yang tersedia">
+      <nav class="ceramic-panel nf-directory" aria-label="Halaman lain">
         <div class="nf-dir-head">
-          <h2>Tujuan yang tersedia</h2>
-          <p>Pilih langsung halaman utama yang ingin Anda buka.</p>
+          <h2>Halaman lain</h2>
+          <p>Pilih halaman yang ingin Anda buka.</p>
         </div>
         <ul class="nf-dir-list">
           <li v-for="item in quickLinks" :key="item.to">
@@ -252,7 +252,7 @@ onBeforeUnmount(() => {
             <div class="nf-empty-slot">
               <HvIcon name="compass" :size="26" class="nf-compass" />
               <p class="nf-code tabular" aria-hidden="true">404</p>
-              <p class="nf-slot-note">Kompartemen alamat ini kosong.</p>
+              <p class="nf-slot-note">Halaman ini tidak tersedia.</p>
             </div>
           </div>
 
@@ -261,20 +261,20 @@ onBeforeUnmount(() => {
               <div class="nf-dish-head">
                 <h1 id="nf-heading-guest">Halaman tidak ditemukan</h1>
                 <p class="nf-lead">
-                  Alamat yang Anda buka tidak terdaftar di HydraVision atau mungkin terdapat salah
-                  ketik pada tautan. Kembali ke beranda atau pilih halaman yang tersedia di bawah.
+                  Halaman yang Anda cari tidak tersedia atau alamat yang dimasukkan kurang tepat.
+                  Silakan kembali ke beranda atau pilih halaman lain di bawah ini.
                 </p>
               </div>
 
               <div class="nf-path-row">
                 <div class="nf-path-meta">
-                  <span class="nf-path-label">Alamat yang diminta</span>
+                  <span class="nf-path-label">Alamat yang dibuka</span>
                   <code class="nf-path-value">{{ requestedPath }}</code>
                 </div>
                 <button
                   type="button"
                   class="btn btn-ceramic btn-sm nf-copy-btn"
-                  :aria-label="copied ? 'Alamat sudah disalin' : 'Salin alamat yang diminta'"
+                  :aria-label="copied ? 'Alamat sudah disalin' : 'Salin alamat'"
                   @click="copyRequestedPath"
                 >
                   <HvIcon :name="copied ? 'check-circle' : 'copy'" :size="15" />
@@ -296,10 +296,10 @@ onBeforeUnmount(() => {
           </div>
         </section>
 
-        <nav class="ceramic-panel nf-directory" aria-label="Jalur cepat halaman yang tersedia">
+        <nav class="ceramic-panel nf-directory" aria-label="Halaman lain">
           <div class="nf-dir-head">
-            <h2>Tujuan yang tersedia</h2>
-            <p>Mulai dari beranda atau masuk ke akun HydraVision Anda.</p>
+            <h2>Halaman lain</h2>
+            <p>Mulai dari beranda atau masuk ke akun Anda.</p>
           </div>
           <ul class="nf-dir-list">
             <li v-for="item in quickLinks" :key="item.to">

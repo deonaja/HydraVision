@@ -35,10 +35,9 @@ const dryRecs = computed(
     <div class="admin-dash">
       <header class="page-head">
         <div>
-          <h1>Ringkasan Panel Admin</h1>
+          <h1>Dashboard Admin</h1>
           <p class="page-sub">
-            Selamat bertugas, {{ currentUser?.name }}. Kelola akun pengguna, perbarui konten saran
-            perawatan, atau jalankan klasifikasi kulit langsung.
+            Selamat datang, {{ currentUser?.name }}. Kelola user dan rekomendasi perawatan melalui halaman ini.
           </p>
         </div>
         <div class="head-actions">
@@ -56,24 +55,24 @@ const dryRecs = computed(
       <!-- Tabular system counters -->
       <section class="summary-bar ceramic-panel" aria-label="Ringkasan data sistem">
         <div class="summary-cell">
-          <span class="summary-label">Total Akun User</span>
+          <span class="summary-label">Total User</span>
           <strong class="summary-value tabular">{{ managedUsers.length }}</strong>
           <span class="summary-sub tabular">{{ activeUsers }} aktif · {{ inactiveUsers }} nonaktif</span>
         </div>
         <div class="summary-cell">
-          <span class="summary-label">Saran Kulit Terhidrasi</span>
+          <span class="summary-label">Rekomendasi Terhidrasi</span>
           <strong class="summary-value tabular is-indigo">{{ hydratedRecs }}</strong>
-          <span class="summary-sub">Tampil otomatis di hasil FR-18</span>
+          <span class="summary-sub">Tampil di halaman hasil</span>
         </div>
         <div class="summary-cell">
-          <span class="summary-label">Saran Kulit Kering</span>
+          <span class="summary-label">Rekomendasi Kering</span>
           <strong class="summary-value tabular is-clay">{{ dryRecs }}</strong>
-          <span class="summary-sub">Tampil otomatis di hasil FR-18</span>
+          <span class="summary-sub">Tampil di halaman hasil</span>
         </div>
         <div class="summary-cell">
-          <span class="summary-label">Total Klasifikasi Tersimpan</span>
+          <span class="summary-label">Total Pengecekan</span>
           <strong class="summary-value tabular">{{ storeState.totalScans }}</strong>
-          <span class="summary-sub tabular">{{ myHistory.length }} milik akun admin</span>
+          <span class="summary-sub tabular">{{ myHistory.length }} dari akun Anda</span>
         </div>
       </section>
 
@@ -82,14 +81,13 @@ const dryRecs = computed(
         <div class="vanity-tray-well tray-slot">
           <article class="ceramic-dish">
             <div>
-              <h2>Kelola Akun Pengguna</h2>
+              <h2>Kelola User</h2>
               <p>
-                Lihat detail akun user terdaftar, nonaktifkan akses sementara, atau hapus akun
-                beserta konfirmasi keamanan.
+                Lihat detail user, nonaktifkan sementara, atau hapus akun.
               </p>
             </div>
             <RouterLink to="/admin/users" class="btn btn-primary">
-              <span>Buka Daftar User</span>
+              <span>Lihat Daftar User</span>
               <HvIcon name="arrow-right" :size="16" />
             </RouterLink>
           </article>
@@ -98,10 +96,9 @@ const dryRecs = computed(
         <div class="vanity-tray-well tray-slot">
           <article class="ceramic-dish">
             <div>
-              <h2>Kelola Konten Rekomendasi</h2>
+              <h2>Kelola Rekomendasi</h2>
               <p>
-                Tambah dan perbarui teks saran perawatan umum untuk kelas Terhidrasi dan Kering.
-                Perubahan langsung tampil pada halaman hasil klasifikasi.
+                Tambah atau ubah saran perawatan untuk kulit Terhidrasi dan Kering. Perubahan berlaku untuk pengecekan berikutnya.
               </p>
             </div>
             <RouterLink to="/admin/recommendations" class="btn btn-clay">
@@ -115,14 +112,13 @@ const dryRecs = computed(
       <!-- Admin also shares classify & history flow -->
       <section class="ceramic-panel admin-self">
         <div>
-          <h2>Alur Klasifikasi & Riwayat Pribadi Admin</h2>
+          <h2>Pengecekan Kulit Pribadi</h2>
           <p>
-            Sesuai spesifikasi HydraVision, Admin dapat menguji unggah foto, melihat hasil
-            klasifikasi lengkap dengan rekomendasi terbaru, dan meninjau riwayat miliknya sendiri.
+            Admin juga dapat memeriksa kondisi kulit dan melihat riwayat pribadi, seperti halnya user.
           </p>
         </div>
         <div class="self-actions">
-          <RouterLink to="/classify" class="btn btn-primary">Uji Klasifikasi Kulit</RouterLink>
+          <RouterLink to="/classify" class="btn btn-primary">Cek Kulit</RouterLink>
           <RouterLink to="/history" class="btn btn-ceramic">Lihat Riwayat Saya</RouterLink>
         </div>
       </section>

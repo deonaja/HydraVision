@@ -7,19 +7,18 @@ interface AuthState {
   user: UserAccount | null
   token: string | null
   loading: boolean
-  pendingResetEmail: string | null
-  pendingResetToken: string | null
 }
 
 const state = reactive<AuthState>({
   user: null,
   token: localStorage.getItem('hv_token'),
   loading: false,
-  pendingResetEmail: null,
-  pendingResetToken: null,
 })
 
 function errMsg(err: any, fallback: string): string {
+  if (err?.response?.status === 429) {
+    return 'Terlalu banyak percobaan. Mohon tunggu sebentar, kemudian coba kembali.'
+  }
   const data = err?.response?.data
   if (data?.errors) {
     const first = Object.values(data.errors)[0] as string[] | undefined
@@ -57,7 +56,6 @@ export const currentUser = computed(() => state.user)
 export const isAuthenticated = computed(() => state.user !== null)
 export const isAdmin = computed(() => state.user?.role === 'admin')
 export const authLoading = computed(() => state.loading)
-export const hasAutoResetToken = computed(() => Boolean(state.pendingResetToken))
 
 export async function loginUser(payload: { email: string; password: string }) {
   state.loading = true
@@ -66,7 +64,7 @@ export async function loginUser(payload: { email: string; password: string }) {
     state.token = res.data.token
     state.user = mapUser(res.data.user)
     localStorage.setItem('hv_token', res.data.token)
-    pushToast(`Selamat datang kembali, ${res.data.user.name}.`, 'success')
+    pushToast(`Selamat datang kembali, ${res.data.user.name}!`, 'success')
     return { ok: true as const, user: state.user }
   } catch (err: any) {
     return { ok: false as const, error: errMsg(err, 'Login gagal.') }
@@ -92,10 +90,10 @@ export async function registerUser(payload: {
     state.token = res.data.token
     state.user = mapUser(res.data.user)
     localStorage.setItem('hv_token', res.data.token)
-    pushToast(`Akun ${res.data.user.name} berhasil didaftarkan.`, 'success')
+    pushToast(`Akun berhasil dibuat. Selamat datang, ${res.data.user.name}!`, 'success')
     return { ok: true as const, user: state.user }
   } catch (err: any) {
-    return { ok: false as const, error: errMsg(err, 'Registrasi gagal.') }
+    return { ok: false as const, error: errMsg(err, 'Pendaftaran gagal.') }
   } finally {
     state.loading = false
   }
@@ -139,38 +137,31 @@ export async function logoutUser() {
   try {
     sessionStorage.removeItem(POST_LOGIN_DEST_KEY)
   } catch {}
-  pushToast('Anda telah keluar dari sesi HydraVision.', 'info')
+  pushToast('Anda telah keluar dari akun.', 'info')
 }
 
 export async function requestPasswordReset(email: string) {
   try {
-    const res = await api.post('/auth/forgot-password', { email })
-    state.pendingResetEmail = email
-    state.pendingResetToken = res.data?.reset_token ?? null
-    return { ok: true as const, email }
+    await api.post('/auth/forgot-password', { email })
+    return { ok: true as const }
   } catch (err: any) {
-    return { ok: false as const, error: errMsg(err, 'Email tidak ditemukan.') }
+    return { ok: false as const, error: errMsg(err, 'Permintaan reset password gagal dikirim.') }
   }
 }
 
-export async function completePasswordReset(newPassword: string, manualToken?: string) {
-  if (!state.pendingResetEmail) {
-    return { ok: false as const, error: 'Sesi reset tidak aktif. Ulangi permintaan reset password.' }
-  }
-  const token = (manualToken?.trim() || state.pendingResetToken || '').trim()
-  if (!token) {
-    return { ok: false as const, error: 'Token reset password wajib diisi.' }
-  }
+export async function completePasswordReset(payload: { email: string; token: string; password: string }) {
   try {
     await api.post('/auth/reset-password', {
-      email: state.pendingResetEmail,
-      token,
-      password: newPassword,
-      password_confirmation: newPassword,
+      email: payload.email,
+      token: payload.token,
+      password: payload.password,
+      password_confirmation: payload.password,
     })
-    state.pendingResetEmail = null
-    state.pendingResetToken = null
-    pushToast('Password berhasil diperbarui. Silakan masuk dengan password baru.', 'success')
+    // Semua sesi lama sudah dicabut server, jadi sesi di browser ini ikut dibersihkan
+    state.user = null
+    state.token = null
+    localStorage.removeItem('hv_token')
+    pushToast('Password berhasil diubah. Silakan masuk dengan password baru.', 'success')
     return { ok: true as const }
   } catch (err: any) {
     return { ok: false as const, error: errMsg(err, 'Reset password gagal.') }
@@ -191,9 +182,9 @@ export async function updateCurrentProfile(payload: {
     }
     const res = await api.put('/auth/profile', body)
     state.user = mapUser(res.data.user)
-    pushToast('Perubahan profil berhasil disimpan.', 'success')
+    pushToast('Profil berhasil disimpan.', 'success')
     return { ok: true as const, user: state.user }
   } catch (err: any) {
-    return { ok: false as const, error: errMsg(err, 'Update gagal.') }
+    return { ok: false as const, error: errMsg(err, 'Profil gagal disimpan.') }
   }
 }

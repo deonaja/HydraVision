@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Route;
 // Auth routes
 Route::prefix('auth')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
-    Route::post('/login',    [AuthController::class, 'login']);
+    Route::post('/login',    [AuthController::class, 'login'])->middleware('throttle:60,1,login');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/logout',          [AuthController::class, 'logout']);
@@ -17,8 +17,8 @@ Route::prefix('auth')->group(function () {
         Route::put('/profile',          [AuthController::class, 'updateProfile']);
     });
 
-    Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
-    Route::post('/reset-password',  [AuthController::class, 'resetPassword']);
+    Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:10,1,forgot-password');
+    Route::post('/reset-password',  [AuthController::class, 'resetPassword'])->middleware('throttle:10,1,reset-password');
 });
 
 // Recommendations
@@ -32,14 +32,19 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 });
 
+// Cek kulit tanpa login: hasil tidak disimpan, dibatasi 30 kali per menit per IP
+Route::post('/classify/guest', [HistoryController::class, 'classifyGuest'])->middleware('throttle:30,1,guest-classify');
+
 // History & Classification
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/classify',     [HistoryController::class, 'classify']);
     Route::get('/history',       [HistoryController::class, 'index']);
-    Route::post('/history',      [HistoryController::class, 'store']);
     Route::get('/history/{id}',  [HistoryController::class, 'show']);
     Route::delete('/history/{id}', [HistoryController::class, 'destroy']);
 });
+
+// Foto riwayat: dibuka lewat tautan sementara bertanda tangan
+Route::get('/scans/{id}', [HistoryController::class, 'image'])->middleware('signed:relative')->name('scans.image');
 
 // Admin
 Route::prefix('admin')->middleware(['auth:sanctum', 'admin'])->group(function () {

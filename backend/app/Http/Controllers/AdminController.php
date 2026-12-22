@@ -6,6 +6,7 @@ use App\Models\ClassificationRecord;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class AdminController extends Controller
 {
@@ -34,13 +35,18 @@ class AdminController extends Controller
         ]);
 
         if ($user->id === $request->user()->id) {
-            return response()->json(['message' => 'Tidak dapat mengubah status akun sendiri.'], 422);
+            return response()->json(['message' => 'Anda tidak dapat mengubah status akun sendiri.'], 422);
         }
 
         $user->update(['status' => $validated['status']]);
 
+        // Akun nonaktif langsung dikeluarkan dari semua perangkat
+        if ($user->status !== 'active') {
+            $user->tokens()->delete();
+        }
+
         return response()->json([
-            'message' => 'Status pengguna berhasil diperbarui.',
+            'message' => 'Status user berhasil diubah.',
             'user'    => [
                 'id'     => $user->id,
                 'status' => $user->status,
@@ -53,12 +59,14 @@ class AdminController extends Controller
         $user = User::findOrFail($id);
 
         if ($user->id === $request->user()->id) {
-            return response()->json(['message' => 'Tidak dapat menghapus akun sendiri.'], 422);
+            return response()->json(['message' => 'Anda tidak dapat menghapus akun sendiri.'], 422);
         }
 
+        $user->tokens()->delete();
         $user->delete();
+        Storage::disk('local')->deleteDirectory('scans/' . $id);
 
-        return response()->json(['message' => 'Pengguna berhasil dihapus.']);
+        return response()->json(['message' => 'User berhasil dihapus.']);
     }
 
     public function dashboard(): JsonResponse
@@ -75,7 +83,8 @@ class AdminController extends Controller
         $recentScans       = ClassificationRecord::with('user:id,name,email')
             ->orderByDesc('created_at')
             ->limit(5)
-            ->get();
+            ->get()
+            ->makeHidden('image_url'); // foto kulit hanya untuk pemiliknya
 
         return response()->json([
             'data' => [

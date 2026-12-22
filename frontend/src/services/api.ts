@@ -26,7 +26,7 @@ api.interceptors.response.use(
       localStorage.removeItem('hv_token')
       const reqUrl: string = err.config?.url ?? ''
       const isHydrateCall = reqUrl.includes('/auth/me')
-      const publicPaths = ['/', '/login', '/register', '/forgot-password']
+      const publicPaths = ['/', '/login', '/register', '/forgot-password', '/reset-password']
       if (!isHydrateCall && !publicPaths.includes(window.location.pathname)) {
         window.location.href = '/login'
       }

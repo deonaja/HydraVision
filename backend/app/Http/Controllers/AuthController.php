@@ -7,9 +7,12 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class AuthController extends Controller
 {
@@ -43,16 +46,25 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
+        // Maksimal 5 percobaan gagal per menit untuk satu email
+        $throttleKey = 'login:' . Str::lower($validated['email']) . '|' . $request->ip();
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            return response()->json(['message' => 'Terlalu banyak percobaan. Mohon tunggu sebentar, kemudian coba kembali.'], 429);
+        }
+
         $user = User::where('email', $validated['email'])->first();
 
         if (! $user || ! Hash::check($validated['password'], $user->password)) {
+            RateLimiter::hit($throttleKey, 60);
             throw ValidationException::withMessages([
                 'email' => ['Email atau password salah.'],
             ]);
         }
 
+        RateLimiter::clear($throttleKey);
+
         if ($user->status !== 'active') {
-            return response()->json(['message' => 'Akun Anda tidak aktif.'], 403);
+            return response()->json(['message' => 'Akun Anda sedang dinonaktifkan. Silakan hubungi admin.'], 403);
         }
 
         $user->update(['last_login_at' => now()]);
@@ -90,7 +102,7 @@ class AuthController extends Controller
 
         if (isset($validated['password'])) {
             if (! Hash::check($validated['old_password'], $user->password)) {
-                return response()->json(['message' => 'Password lama tidak sesuai.'], 422);
+                return response()->json(['message' => 'Password saat ini tidak sesuai.'], 422);
             }
             $validated['password'] = Hash::make($validated['password']);
             unset($validated['old_password']);
@@ -98,37 +110,35 @@ class AuthController extends Controller
 
         $user->update($validated);
 
+        // Password berubah: keluarkan sesi di perangkat lain
+        if (isset($validated['password'])) {
+            $user->tokens()->whereKeyNot($user->currentAccessToken()->getKey())->delete();
+        }
+
         return response()->json(['user' => $this->formatUser($user->fresh())]);
     }
 
     public function forgotPassword(Request $request): JsonResponse
     {
-        $validated = $request->validate(['email' => 'required|email']);
+        $validated = $request->validate(['email' => 'required|string|email']);
 
-        $user = User::where('email', $validated['email'])->first();
+        try {
+            Password::sendResetLink(['email' => $validated['email']]);
+        } catch (TransportExceptionInterface $e) {
+            Log::error('Email reset password gagal dikirim: ' . $e->getMessage());
 
-        if (! $user) {
-            return response()->json(['message' => 'Email tidak ditemukan.'], 422);
+            return response()->json(['message' => 'Email gagal dikirim. Silakan coba beberapa saat lagi.'], 503);
         }
 
-        $token = Password::broker()->createToken($user);
-
-        $response = [
-            'message' => 'Token reset password telah dibuat untuk email Anda.',
-        ];
-
-        if (app()->environment(['local', 'testing'])) {
-            $response['reset_token'] = $token;
-        }
-
-        return response()->json($response);
+        // Jawaban selalu sama, agar tidak membocorkan email mana yang terdaftar
+        return response()->json(['message' => 'Jika email terdaftar, tautan reset password telah dikirim.']);
     }
 
     public function resetPassword(Request $request): JsonResponse
     {
         $request->validate([
-            'token'    => 'required',
-            'email'    => 'required|email',
+            'token'    => 'required|string',
+            'email'    => 'required|string|email',
             'password' => 'required|string|min:8|confirmed',
         ]);
 
@@ -139,6 +149,9 @@ class AuthController extends Controller
                     'password'       => Hash::make($password),
                     'remember_token' => Str::random(60),
                 ])->save();
+
+                // Keluarkan semua sesi lama
+                $user->tokens()->delete();
             }
         );
 
@@ -146,7 +159,7 @@ class AuthController extends Controller
             return response()->json(['message' => 'Password berhasil direset.']);
         }
 
-        return response()->json(['message' => 'Token tidak valid atau sudah kadaluarsa.'], 422);
+        return response()->json(['message' => 'Tautan reset tidak valid atau telah kedaluwarsa.'], 422);
     }
 
     private function formatUser(User $user): array

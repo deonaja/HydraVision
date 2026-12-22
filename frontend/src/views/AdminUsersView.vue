@@ -64,27 +64,27 @@ async function executeConfirmedAction() {
     <div class="users-page">
       <header class="page-head">
         <div>
-          <h1>Kelola Akun User</h1>
+          <h1>Kelola User</h1>
           <p class="page-sub">
-            Lihat detail akun pengguna, nonaktifkan sementara, atau hapus akun dengan konfirmasi.
+            Lihat detail user, nonaktifkan sementara, atau hapus akun.
           </p>
         </div>
-        <span class="badge badge-neutral tabular">{{ userAccounts.length }} akun tampil</span>
+        <span class="badge badge-neutral tabular">{{ userAccounts.length }} user</span>
       </header>
 
       <section class="filter-strip ceramic-panel">
         <div class="field search-field">
-          <label for="user-search" class="field-label">Cari Nama atau Email</label>
+          <label for="user-search" class="field-label">Cari User</label>
           <input
             id="user-search"
             v-model="searchText"
             type="search"
             class="field-input"
-            placeholder="Ketik nama atau alamat email..."
+            placeholder="Ketik nama atau email..."
           />
         </div>
         <div class="field status-field">
-          <label for="user-status" class="field-label">Filter Status</label>
+          <label for="user-status" class="field-label">Status</label>
           <select id="user-status" v-model="statusFilter" class="field-select">
             <option value="all">Semua Status</option>
             <option value="active">Aktif</option>
@@ -99,9 +99,9 @@ async function executeConfirmedAction() {
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Pengguna</th>
+                  <th>User</th>
                   <th>Status</th>
-                  <th class="num-col">Klasifikasi</th>
+                  <th class="num-col">Pengecekan</th>
                   <th>Login Terakhir</th>
                   <th class="action-col">Aksi</th>
                 </tr>
@@ -112,7 +112,7 @@ async function executeConfirmedAction() {
                   :key="user.id"
                   :class="{ 'is-selected': selectedUserId === user.id }"
                 >
-                  <td data-label="Pengguna">
+                  <td data-label="User">
                     <div class="user-cell">
                       <strong>{{ user.name }}</strong>
                       <span>{{ user.email }}</span>
@@ -126,7 +126,7 @@ async function executeConfirmedAction() {
                       {{ user.status === 'active' ? 'Aktif' : 'Nonaktif' }}
                     </span>
                   </td>
-                  <td class="num-col tabular" data-label="Klasifikasi">{{ countChecks(user.id) }}</td>
+                  <td class="num-col tabular" data-label="Pengecekan">{{ countChecks(user.id) }}</td>
                   <td class="tabular date-cell" data-label="Login Terakhir">{{ formatDateFull(user.lastLoginAt) }}</td>
                   <td class="action-col" data-label="Aksi">
                     <div class="table-actions">
@@ -166,7 +166,7 @@ async function executeConfirmedAction() {
           </div>
 
           <div v-else class="empty-table">
-            <p>Tidak ada akun user yang cocok dengan pencarian Anda.</p>
+            <p>User tidak ditemukan.</p>
           </div>
         </section>
 
@@ -215,8 +215,8 @@ async function executeConfirmedAction() {
               <dd class="tabular">{{ formatDateFull(selectedUser.lastLoginAt) }}</dd>
             </div>
             <div>
-              <dt>Riwayat Tersimpan</dt>
-              <dd class="tabular">{{ countChecks(selectedUser.id) }} pemeriksaan</dd>
+              <dt>Total Pengecekan</dt>
+              <dd class="tabular">{{ countChecks(selectedUser.id) }} kali</dd>
             </div>
           </dl>
 
@@ -257,10 +257,10 @@ async function executeConfirmedAction() {
         "
         :message="
           confirmAction?.type === 'delete'
-            ? 'Akun pengguna dan seluruh data riwayat klasifikasinya akan dihapus permanen.'
+            ? 'Akun ini beserta seluruh riwayatnya akan dihapus secara permanen.'
             : confirmAction?.type === 'deactivate'
-              ? 'Pengguna tidak dapat masuk ke HydraVision sampai akun diaktifkan kembali oleh Admin.'
-              : 'Pengguna akan kembali diizinkan masuk dan menggunakan layanan klasifikasi.'
+              ? 'User ini tidak dapat login sampai akunnya diaktifkan kembali oleh admin.'
+              : 'User ini dapat kembali login dan menggunakan layanan pengecekan kulit.'
         "
         :confirm-label="
           confirmAction?.type === 'delete'
@@ -541,7 +541,7 @@ async function executeConfirmedAction() {
     flex-shrink: 0;
   }
 
-  .data-table td[data-label='Pengguna'] {
+  .data-table td[data-label='User'] {
     flex-direction: column;
     align-items: flex-start;
     text-align: left;
@@ -549,7 +549,7 @@ async function executeConfirmedAction() {
     padding-bottom: 10px;
   }
 
-  .data-table td[data-label='Pengguna']::before {
+  .data-table td[data-label='User']::before {
     display: none;
   }
 

@@ -37,7 +37,7 @@ async function handleSave() {
   savedNotice.value = false
 
   if (newPassword.value && newPassword.value !== confirmPassword.value) {
-    errorMessage.value = 'Konfirmasi password baru belum sama.'
+    errorMessage.value = 'Konfirmasi password tidak sama.'
     return
   }
 
@@ -71,12 +71,12 @@ async function handleLogout() {
         <div>
           <h1>Profil Akun</h1>
           <p class="page-sub">
-            Lihat informasi akun Anda serta perbarui nama tampilan atau password keamanan.
+            Lihat informasi akun, ubah nama, atau ubah password.
           </p>
         </div>
         <button type="button" class="btn btn-ceramic" @click="handleLogout">
           <HvIcon name="logout" :size="17" />
-          <span>Keluar dari Sesi</span>
+          <span>Keluar</span>
         </button>
       </header>
 
@@ -95,8 +95,8 @@ async function handleLogout() {
 
           <dl class="profile-dl">
             <div>
-              <dt>Peran Akun</dt>
-              <dd>{{ currentUser.role === 'admin' ? 'Admin Pengelola' : 'Pengguna (User)' }}</dd>
+              <dt>Role</dt>
+              <dd>{{ currentUser.role === 'admin' ? 'Admin' : 'User' }}</dd>
             </div>
             <div>
               <dt>Status Akun</dt>
@@ -109,8 +109,8 @@ async function handleLogout() {
               <dd class="tabular">{{ formatDateFull(currentUser.createdAt) }}</dd>
             </div>
             <div>
-              <dt>Total Riwayat Klasifikasi</dt>
-              <dd class="tabular">{{ historyCount }} catatan</dd>
+              <dt>Total Pengecekan</dt>
+              <dd class="tabular">{{ historyCount }} kali</dd>
             </div>
           </dl>
         </section>
@@ -119,7 +119,7 @@ async function handleLogout() {
         <section class="ceramic-panel profile-form-card">
           <h2>Ubah Nama & Password</h2>
           <p class="form-sub">
-            Kosongkan bagian password apabila Anda hanya ingin mengganti nama akun.
+            Kosongkan kolom password jika hanya ingin mengubah nama.
           </p>
 
           <div v-if="errorMessage" class="notice notice-error" role="alert">
@@ -129,7 +129,7 @@ async function handleLogout() {
 
           <div v-if="savedNotice" class="notice notice-info" role="status">
             <HvIcon name="check-circle" :size="18" />
-            <span>Data profil Anda telah diperbarui.</span>
+            <span>Profil berhasil disimpan.</span>
           </div>
 
           <form class="edit-form" novalidate @submit.prevent="handleSave">
@@ -158,7 +158,7 @@ async function handleLogout() {
                 v-model="currentPassword"
                 type="password"
                 class="field-input"
-                placeholder="Isi jika ingin mengganti password"
+                placeholder="Isi jika ingin mengubah password"
                 autocomplete="current-password"
               />
             </div>
